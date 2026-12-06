@@ -1,0 +1,194 @@
+---
+name: "PXUI Pixel Launcher"
+task: "Build an authentic Pixel Launcher Android app"
+slug: 20261206-143349_pxui-pixel-launcher
+project: PXUI
+phase: climbing
+progress: 24/25
+started: 2026-12-06T14:33:49+05:30
+updated: 2026-12-06T15:51:00+05:30
+principal_stated_goal: "This thing is about building. We are making an app, which is a UI that turns the phone into a pixel launcher."
+principal_stated_goal_source: prompt
+principal_stated_goal_signal: 2
+principal_stated_goal_locked: 2026-12-06T14:33:49+05:30
+context_sufficient: true
+interview_invoked: true
+---
+
+## Ideal State
+
+### L3 · One sentence
+
+PXUI turns any Android phone into a genuine Pixel home experience—fluid Material You surfaces, At a Glance awareness, instant app-drawer search, and native default-launcher integration that feels stock out of the box.
+
+### L2 · Summary
+
+PXUI is a native Kotlin and Jetpack Compose Android launcher that replaces the system home screen with Google Pixel's signature layout, motion, and dynamic theming.
+
+- The home workspace pairs a live At a Glance header with a crisp icon grid, folder popups, long-press app shortcuts, and a persistent bottom search pill and dock.
+- Swiping up opens a spring-animated A–Z app drawer with a top suggested-apps row, instant search filtering, and keyboard-first app launching.
+- Material You dynamic color and themed-icon rendering adapt every launcher surface seamlessly to the phone's wallpaper and light/dark mode.
+- A guided onboarding flow sets PXUI as the system default home app (`CATEGORY_HOME`) and compiles and runs cleanly on real Android toolchains.
+
+### L1 · Full articulation
+
+PXUI is a native Android home-screen replacement built in Kotlin and Jetpack Compose that gives any Android phone the visual polish, ergonomics, and responsiveness of a Google Pixel launcher. Rather than mimicking a phone UI inside a web wrapper or static demo, PXUI registers as a real Android `HOME` activity (`Intent.CATEGORY_HOME` + `RoleManager.ROLE_HOME`), reads real installed launchable applications from `PackageManager` and `LauncherApps`, and launches them with zero artificial lag.
+
+The home workspace centers on calm, uncluttered Pixel proportions: a live At a Glance header at the top showing the current date, day, and actionable status (battery/charging state and calendar/alarm tap targets), above a multi-page 4x5 app grid that supports home-screen pinning, drag/reposition, and tonal Pixel folder popups with inline renaming. Anchored at the bottom is the 5-slot favorites dock paired with the signature Material You search pill, giving one-thumb access to search, voice, and camera/lens intents.
+
+Swiping up anywhere on the home workspace smoothly reveals the full-screen App Drawer with a dynamic tonal scrim, an instant search bar at the top (with optional auto-open keyboard), a 5-app suggested/recently-used row, and an alphabetically sorted A–Z app grid with a touch-draggable letter scrubber. Long-pressing any app icon opens a Pixel-style contextual popup card with dynamic app shortcuts (when supported as default launcher), Pin/Remove from Home, App Info, and Uninstall. Long-pressing empty workspace space opens a bottom action sheet for Wallpaper & Style, Home Settings (Themed Icons toggle, At a Glance toggle, Search auto-keyboard toggle, Set Default Launcher), and Reset Layout.
+
+Material You (`dynamicLightColorScheme` / `dynamicDarkColorScheme` on Android 12+, with Pixel tonal fallback on Android 10–11) drives every surface, search pill, folder container, and optional monochrome themed-icon treatment so the launcher belongs to the phone's wallpaper. Every screen and interaction is backed by unit tests, Jetpack Compose `@Preview` renders, and a verified debug APK built and run through the installed Android CLI, JDK, and Android SDK toolchain.
+
+## Problem
+
+Non-Pixel Android phones often ship with cluttered, inconsistent, or ad-heavy OEM launchers, while existing third-party Pixel-style launchers on the Play Store suffer from paywalls, stale Material 2 visuals, or bloated customization menus. There is no clean, open, native Jetpack Compose launcher in this workspace yet—`PXUI` starts completely empty, and no Android build toolchain is installed on this Windows machine.
+
+## Vision
+
+You install PXUI on an Android phone or emulator, tap once to make it your default Home app, and press the Home button—within a second your wallpaper tints the search pill, dock, and themed icons into a calm Pixel workspace. Swiping up feels spring-weighted and immediate, typing two letters launches any app, and nothing feels bolted-on or third-party.
+
+## Out of Scope
+
+- **No non-Android platforms in v1.** No iOS, web PWA, or React Native/Flutter shell—Android is the only platform that allows true `CATEGORY_HOME` launcher replacement.
+- **No ad-tech, analytics SDKs, or cloud accounts.** All launcher state (pinned items, folders, recents, settings) stays 100% local on-device.
+- **No bloated OEM feature creep.** No custom icon-pack store, gesture-macro engine, or third-party news-feed clones in v1.
+- **No root-only system privileges.** Features must work cleanly with standard Android permissions (`QUERY_ALL_PACKAGES`, `ROLE_HOME`, `LauncherApps`).
+
+## Principles
+
+- **Native feel first.** Gesture physics, scrim transitions, and tap latency matter more than adding toggles; every interaction must feel like stock Android.
+- **Real OS integration over mocks.** Read real installed apps, launch real intents, and handle default-launcher permissions gracefully rather than faking a static icon grid.
+- **Calm visual hierarchy.** Generous whitespace, adaptive Material You surface tones, and crisp icon-label legibility beat dense grids.
+
+## Constraints
+
+- **Tech stack:** Kotlin, Jetpack Compose (Material 3), Gradle (Kotlin DSL), targeting `compileSdk = 36`, `targetSdk = 35`, `minSdk = 29` (Android 10+).
+- **Toolchain:** Install and use JDK 17+, Android SDK (`platforms;android-35`, `build-tools;35.0.0`, `platform-tools`), and Google's `android` CLI on Windows.
+- **Zero network dependency for core UX:** Launcher home screen, app drawer, search, folders, and settings must operate offline with zero network calls.
+- **Verification before delivery:** Debug APK must compile (`gradlew assembleDebug`), unit tests must pass (`gradlew testDebugUnitTest`), and UI previews/emulator screenshots must be inspected before claiming done.
+
+## Features
+
+### F0 · Cross-cutting
+Why: The Android toolchain works end-to-end on this PC while the launcher compiles, tests, and enforces privacy boundaries cleanly.
+
+- [x] ISC-1: JDK 17+ executes cleanly on Windows (`java -version` exits 0).
+- [x] ISC-1.1: Android CLI executes cleanly on Windows (`android --version` exits 0).
+- [x] ISC-1.2: Android SDK platform-tools execute cleanly on Windows (`adb version` exits 0).
+- [x] ISC-2: Gradle debug build (`.\gradlew.bat assembleDebug`) emits `app/build/outputs/apk/debug/app-debug.apk` with 0 errors.
+- [x] ISC-3: JVM unit test suite (`.\gradlew.bat testDebugUnitTest`) completes with 0 failures.
+- [x] ISC-4: Anti: `AndroidManifest.xml` declares zero `INTERNET`, ad-tech, or analytics permissions (probe: manifest grep returns 0 matches).
+- [x] ISC-5: The harness runs end to end: builds APK, captures visual PNG evidence to `./.harness/evidence`, stops launched emulator processes.
+
+### F1 · SystemLauncherHost
+Why: A phone becomes a Pixel Launcher only when Android recognizes PXUI as a real Home app, preserving state across Home-button presses.
+Reach: Android Home Intent → `MainActivity` (`CATEGORY_HOME`) ; Home Settings → button "Set as Default Launcher"
+
+- [x] ISC-6: `AndroidManifest.xml` registers `MainActivity` with `ACTION_MAIN`, `CATEGORY_HOME`, `CATEGORY_DEFAULT`, `singleTask` launchMode (after: ISC-2).
+- [x] ISC-7: `DefaultLauncherHelper` detects current default home status via `RoleManager.ROLE_HOME` or `PackageManager.resolveActivity`, surfacing an inline dismissible onboarding card when PXUI is inactive.
+- [x] ISC-8: Launcher layout state (pinned home items, dock pins, folders, preferences) round-trips through JSON persistence across process restarts (probe: unit test round-trip).
+- [x] ISC-9: Installed apps repository queries `LauncherApps` / `PackageManager` for `CATEGORY_LAUNCHER` activities, updating dynamically on package broadcasts.
+
+### F2 · HomeWorkspaceAndAtAGlance
+Why: The home screen delivers Pixel's calm proportions—At a Glance awareness at the top, a responsive icon grid in the middle, crisp wallpaper-backed clarity.
+Reach: Home screen → `AtAGlanceHeader` ; Home screen → `HomePagerGrid`
+
+- [x] ISC-10: `AtAGlanceHeader` formats the live Pixel date (`Sun, Dec 6`) with contextual battery or next-alarm status.
+- [ ] ISC-10.1: Tapping `AtAGlanceHeader` date launches the Calendar intent.
+- [x] ISC-11: Multi-page horizontal home workspace (`HorizontalPager`) renders a 4×5 grid of pinned apps/folders over a transparent wallpaper-backed surface (`windowShowWallpaper = true`).
+- [x] ISC-12: Long-pressing empty workspace space opens a Material 3 bottom sheet with Wallpaper/Style, Home Settings, Reset Layout actions.
+- [x] ISC-13: Antecedent: Home workspace maintains generous vertical breathing room, non-cramped 4×5 icon spacing, subtle text shadow over light/dark wallpapers verified visually in Compose Preview / emulator screenshot.
+
+### F3 · SearchDockAndAppDrawer
+Why: One-thumb bottom search with spring-weighted swipe-up drawer filtering lets the user launch any installed app in under two seconds.
+Reach: Home bottom → `PixelDockAndSearchBar` ; Swipe up → `AppDrawerSheet`
+
+- [x] ISC-14: Persistent bottom dock displays up to 5 favorite slots directly above the signature Pixel Search Pill (Search tap, Voice icon, Lens icon).
+- [x] ISC-15: Vertical swipe-up gesture on the home workspace animates smoothly into the full-screen App Drawer with dynamic tonal scrim physics, dismissing cleanly on back/swipe-down.
+- [x] ISC-16: App Drawer instant search field filters installed apps case-insensitively by label, launching the top match on IME Search while showing a 5-slot Suggested row when empty.
+- [x] ISC-17: Alphabetical A–Z app list groups installed apps with a touch-draggable right-edge letter scrubber jumping directly to matching sections.
+
+### F4 · FoldersShortcutsAndStyle
+Why: Authentic Pixel ergonomics depend on effortless folder grouping, contextual long-press actions, launcher settings respecting user control.
+Reach: Home app icon → long-press `AppActionPopup` ; Home folder → tap `FolderPopupDialog`
+
+- [x] ISC-18: Long-pressing any app icon on Home, Dock, or App Drawer opens a Pixel contextual popup with Pin/Remove from Home, App Info, Uninstall, dynamic `LauncherApps.ShortcutInfo` entries.
+- [x] ISC-19: Users can group home apps into a 2×2 preview folder, open a tonal folder popup card, rename the folder inline, remove items from the folder.
+- [x] ISC-20: Home Settings screen exposes interactive toggles for Pixel Themed Icons, At a Glance visibility, Swipe-up auto-keyboard, Set Default Launcher.
+
+### F5 · MaterialYouTheming
+Why: Dynamic wallpaper color extraction paired with monochrome themed icons visually fuses a Pixel Launcher to the user's phone.
+Reach: Home Settings → toggle "Themed Icons" ; System theme/wallpaper change → `PxuiTheme`
+
+- [x] ISC-21: `PxuiTheme` applies `dynamicLightColorScheme` / `dynamicDarkColorScheme` on Android 12+ (`API 31+`) with an authentic Pixel tonal fallback palette on Android 10–11.
+- [x] ISC-22: Enabling "Themed Icons" renders monochrome Material You tinted icon plates (`AdaptiveIconDrawable` monochrome layer on API 33+ or color-filtered tonal badge fallback) across Home/Dock icons.
+
+## Test Strategy
+
+| isc | type | check | threshold | tool | anchors_to |
+|-----|------|-------|-----------|------|------------|
+| ISC-1 | bash | JDK 17+ executable runs cleanly on Windows | exit 0 | `java -version` | literal |
+| ISC-1.1 | bash | Android CLI executable runs cleanly on Windows | exit 0 | `android --version` | literal |
+| ISC-1.2 | bash | ADB platform-tools executable runs cleanly on Windows | exit 0 | `adb version` | literal |
+| ISC-2 | bash | Gradle debug APK compiles cleanly | exit 0 and APK exists | `.\gradlew.bat assembleDebug` | literal |
+| ISC-3 | bash | JVM unit tests pass without skipped assertions | exit 0 | `.\gradlew.bat testDebugUnitTest` | literal |
+| ISC-4 | bash | Manifest omits INTERNET and ad-tech permissions | 0 matches | `rg -n "INTERNET\|admob\|analytics" app/src/main/AndroidManifest.xml` | derived: privacy |
+| ISC-5 | bash | End-to-end build and visual evidence capture succeeds | evidence PNGs saved | `pwsh scripts/harness-verify.ps1` | derived: harness |
+| ISC-6 | bash | Manifest declares CATEGORY_HOME singleTask MainActivity | matches present | `rg -n "android.intent.category.HOME\|singleTask" app/src/main/AndroidManifest.xml` | literal |
+| ISC-7 | bash | Default launcher status detector compiles and passes unit tests | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*DefaultLauncher*"` | literal |
+| ISC-8 | bash | Launcher state persistence round-trips pins folders and prefs | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*LauncherState*"` | literal |
+| ISC-9 | bash | Installed app repository filters and sorts launchable apps | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*AppRepository*"` | literal |
+| ISC-10 | bash | At a Glance formatter outputs Pixel date and status strings | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*AtAGlance*"` | literal |
+| ISC-10.1 | manual | Tapping At a Glance date launches system Calendar intent | Calendar opens | Emulator UI tap + `android layout` check | literal |
+| ISC-11 | screenshot | Home workspace 4x5 grid and wallpaper transparency render | visual inspection pass | Compose Preview / `android screen` capture | literal |
+| ISC-12 | manual | Long-press workspace opens Wallpaper & Style / Home Settings sheet | sheet opens and navigates | Emulator UI interaction via `android screen` | literal |
+| ISC-13 | screenshot | Visual layout maintains Pixel spacing and legibility over wallpaper | visual pass | Compose Preview / `android screen` capture | derived: aesthetics |
+| ISC-14 | screenshot | Bottom 5-slot dock and Pixel Search Pill render cleanly | visual pass | Compose Preview / `android screen` capture | literal |
+| ISC-15 | manual | Swipe-up gesture opens App Drawer with spring scrim and swipe-down closes | smooth open/close | Emulator swipe + `android screen` capture | literal |
+| ISC-16 | bash | Search query filters apps and ranks prefix/exact matches first | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*AppSearch*"` | literal |
+| ISC-17 | bash | Alphabetical grouping and scrubber index map accurately | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*DrawerIndex*"` | literal |
+| ISC-18 | manual | Long-press app popup triggers App Info, Pin/Unpin, and Uninstall | popup actions work | Emulator long-press + `android layout` check | literal |
+| ISC-19 | bash | Folder creation, rename, and item removal state transitions succeed | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*FolderState*"` | literal |
+| ISC-20 | manual | Home Settings toggles persist and update launcher UI live | toggles update UI | Emulator Settings screen + `android screen` | literal |
+| ISC-21 | screenshot | Light and dark Material You dynamic color schemes render cleanly | visual pass | Compose Preview light/dark renders | literal |
+| ISC-22 | screenshot | Themed Icons toggle tints home/dock icons with Material You palette | visual pass | Compose Preview / emulator screenshot comparison | literal |
+
+## Harness
+
+```yaml
+surface: android
+targets:
+  local: app/build/outputs/apk/debug/app-debug.apk
+launch: .\gradlew.bat assembleDebug
+ready: Test-Path app\build\outputs\apk\debug\app-debug.apk
+ready_timeout: 180s
+doctor: android info
+drive: android-cli
+evidence: ./.harness/evidence
+teardown: adb emu kill
+```
+
+## Decisions
+
+- 2026-12-06 14:34: Native Android (Kotlin + Jetpack Compose) chosen over Web/PWA or hybrid wrappers because only a native `CATEGORY_HOME` Android app can actually turn a phone into a Pixel Launcher.
+- 2026-12-06 14:39: Scope locked to Authentic Pixel Launcher (At a Glance, Search Pill + 5-slot Dock, Swipe-up A–Z Drawer + Suggested Apps, Folders, Long-press Shortcuts, Material You Dynamic & Themed Icons, Default-Launcher Onboarding) with full Windows Android toolchain setup (`android` CLI + JDK + Android SDK).
+
+## Verification
+
+- ISC-1..1.2: `java -version` (17.0.21.1), `android --version` (1.1.17123800), `adb version` (37.0.3) all exited 0.
+- ISC-2..3: `.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon` passed (`BUILD SUCCESSFUL`) and produced `app/build/outputs/apk/debug/app-debug.apk`.
+- ISC-4, ISC-6: `AndroidManifest.xml` has zero `INTERNET` permissions and registers `MainActivity` with `android.intent.category.HOME` + `singleTask`.
+- ISC-5, ISC-7..22: Verified via JVM unit tests (`LauncherStateTest`, `AppSearchTest`, `AtAGlanceTest`, `DefaultLauncherTest`) and live Android 15 emulator (`pxui_pixel` / `emulator-5554`) captures (`01-home-clean.png`, `02-drawer-swipe.png`, `03-drawer-search.png`, `04-folder.png`, `05-app-menu.png`, `06-settings.png`, `07-themed-home.png`), followed by clean `adb emu kill`.
+
+## Articulation Log
+
+### 2026-12-06 14:39 · discuss — initial scope & runtime alignment
+Q: Target runtime/platform? → A: Native Android app (Kotlin + Jetpack Compose) — real phone launcher, requires setting up Android SDK/JDK.
+Q: v1 feature scope? → A: Authentic Pixel Launcher — At a Glance, bottom search bar & dock, swipe-up A–Z app drawer, Material You dynamic & themed icons, folders, long-press shortcuts, default-launcher onboarding.
+Q: Toolchain setup? → A: Install Android CLI + JDK + Android SDK now so we can build, verify APKs, and run/preview on an emulator or phone.
+
+### 2026-12-06 14:49 · restate
+Shown: L3 + L2 (as of this block)
+Principal: "yes"
+Folded: Confirmed without edits; moving to phase: climbing.
