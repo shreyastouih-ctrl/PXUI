@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +47,7 @@ fun HomeSettingsScreen(
     prefs: LauncherPrefs,
     isDefaultLauncher: Boolean,
     onToggleThemedIcons: (Boolean) -> Unit,
+    onToggleWarmPalette: (Boolean) -> Unit,
     onToggleAtAGlance: (Boolean) -> Unit,
     onToggleAutoKeyboard: (Boolean) -> Unit,
     onSetDefaultLauncher: () -> Unit,
@@ -122,6 +124,21 @@ fun HomeSettingsScreen(
                             )
                         },
                         modifier = Modifier.clickable { onToggleThemedIcons(!prefs.themedIcons) },
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    ListItem(
+                        headlineContent = { Text("Pixel 11a warm palette") },
+                        supportingContent = { Text("Use warm cream and peach Material 3 Expressive cards") },
+                        leadingContent = { Icon(Icons.Rounded.Palette, contentDescription = null) },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.useWarmExpressivePalette,
+                                onCheckedChange = onToggleWarmPalette,
+                            )
+                        },
+                        modifier = Modifier.clickable {
+                            onToggleWarmPalette(!prefs.useWarmExpressivePalette)
+                        },
                     )
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     ListItem(

@@ -4,9 +4,9 @@ task: "Build an authentic Pixel Launcher Android app"
 slug: 20261206-143349_pxui-pixel-launcher
 project: PXUI
 phase: climbing
-progress: 24/25
+progress: 30/31
 started: 2026-12-06T14:33:49+05:30
-updated: 2026-12-06T15:51:00+05:30
+updated: 2026-12-09T19:42:00+05:30
 principal_stated_goal: "This thing is about building. We are making an app, which is a UI that turns the phone into a pixel launcher."
 principal_stated_goal_source: prompt
 principal_stated_goal_signal: 2
@@ -25,7 +25,7 @@ PXUI turns any Android phone into a genuine Pixel home experience—fluid Materi
 
 PXUI is a native Kotlin and Jetpack Compose Android launcher that replaces the system home screen with Google Pixel's signature layout, motion, and dynamic theming.
 
-- The home workspace pairs a live At a Glance header with a crisp icon grid, folder popups, long-press app shortcuts, and a persistent bottom search pill and dock.
+- The home workspace pairs Expressive Pixel 11a tonal cards—live Weather/Status + stacked Pill Clock, Search + 4-tile quick bar, 2×2 squircle folders beside an Ask Gemini & quick-capture card—with a 5-icon themed dock.
 - Swiping up opens a spring-animated A–Z app drawer with a top suggested-apps row, instant search filtering, and keyboard-first app launching.
 - Material You dynamic color and themed-icon rendering adapt every launcher surface seamlessly to the phone's wallpaper and light/dark mode.
 - A guided onboarding flow sets PXUI as the system default home app (`CATEGORY_HOME`) and compiles and runs cleanly on real Android toolchains.
@@ -34,7 +34,7 @@ PXUI is a native Kotlin and Jetpack Compose Android launcher that replaces the s
 
 PXUI is a native Android home-screen replacement built in Kotlin and Jetpack Compose that gives any Android phone the visual polish, ergonomics, and responsiveness of a Google Pixel launcher. Rather than mimicking a phone UI inside a web wrapper or static demo, PXUI registers as a real Android `HOME` activity (`Intent.CATEGORY_HOME` + `RoleManager.ROLE_HOME`), reads real installed launchable applications from `PackageManager` and `LauncherApps`, and launches them with zero artificial lag.
 
-The home workspace centers on calm, uncluttered Pixel proportions: a live At a Glance header at the top showing the current date, day, and actionable status (battery/charging state and calendar/alarm tap targets), above a multi-page 4x5 app grid that supports home-screen pinning, drag/reposition, and tonal Pixel folder popups with inline renaming. Anchored at the bottom is the 5-slot favorites dock paired with the signature Material You search pill, giving one-thumb access to search, voice, and camera/lens intents.
+The home workspace embodies Google's Pixel 11a Material 3 Expressive design: a warm tonal card row at the top (a rounded weather/ambient status card paired with a stadium-pill stacked 2-line Pixel clock showing date and next alarm), a two-tier middle Search pill + 4-tile quick-actions bar, a lower split workspace pairing a 2×2 grid of rounded-square themed folders on the left with an `Ask Gemini` highlight pill and 2×3 quick-capture grid (`Camera`, `Gallery`, `Files`, `Video`, `Search`, `Clock`) on the right, and a bottom 5-slot squircle themed dock. Multi-page horizontal swipe still reaches custom pinned app pages, and tapping any folder opens its floating tonal card with inline rename.
 
 Swiping up anywhere on the home workspace smoothly reveals the full-screen App Drawer with a dynamic tonal scrim, an instant search bar at the top (with optional auto-open keyboard), a 5-app suggested/recently-used row, and an alphabetically sorted A–Z app grid with a touch-draggable letter scrubber. Long-pressing any app icon opens a Pixel-style contextual popup card with dynamic app shortcuts (when supported as default launcher), Pin/Remove from Home, App Info, and Uninstall. Long-pressing empty workspace space opens a bottom action sheet for Wallpaper & Style, Home Settings (Themed Icons toggle, At a Glance toggle, Search auto-keyboard toggle, Set Default Launcher), and Reset Layout.
 
@@ -124,6 +124,17 @@ Reach: Home Settings → toggle "Themed Icons" ; System theme/wallpaper change �
 - [x] ISC-21: `PxuiTheme` applies `dynamicLightColorScheme` / `dynamicDarkColorScheme` on Android 12+ (`API 31+`) with an authentic Pixel tonal fallback palette on Android 10–11.
 - [x] ISC-22: Enabling "Themed Icons" renders monochrome Material You tinted icon plates (`AdaptiveIconDrawable` monochrome layer on API 33+ or color-filtered tonal badge fallback) across Home/Dock icons.
 
+### F6 · Pixel11aExpressiveLayout
+Why: Delivers the cohesive Pixel 11a Material 3 Expressive visual identity from the approved reference screenshot with warm tonal widget cards, squircle folders, and Gemini quick-actions.
+Reach: Home screen → `Pixel11aDashboard` ; Home Settings → toggle "Pixel 11a Warm Palette"
+
+- [x] ISC-23: Top widget row renders a rounded (`28.dp`) Weather/Status card beside a stadium-pill stacked 2-line Pixel Clock card showing live hour, minute, date, next alarm.
+- [x] ISC-24: Middle search block stacks a rounded Search pill with voice trigger directly over an attached 4-column quick-actions card.
+- [x] ISC-25: Lower workspace pairs a 2×2 grid of rounded-square (`20.dp`) monochrome-preview Pixel folders beside an Ask Gemini highlight pill over a 2×3 quick-capture tile card.
+- [x] ISC-26: Bottom dock renders 5 warm tonal squircle themed icons cleanly above the gesture bar with zero search bar below the dock.
+- [x] ISC-27: Pixel 11a warm Material 3 Expressive palette (cream `#FFF8F5` surfaces, peach `#FBEAE3` inner tiles, warm gold `#FCE9A8` Gemini highlight) themes all home cards cleanly.
+- [x] ISC-28: Live emulator home screenshot matches Pixel 11a reference proportions, card radii, spacing, contrast without clipping or overlaps.
+
 ## Test Strategy
 
 | isc | type | check | threshold | tool | anchors_to |
@@ -153,6 +164,12 @@ Reach: Home Settings → toggle "Themed Icons" ; System theme/wallpaper change �
 | ISC-20 | manual | Home Settings toggles persist and update launcher UI live | toggles update UI | Emulator Settings screen + `android screen` | literal |
 | ISC-21 | screenshot | Light and dark Material You dynamic color schemes render cleanly | visual pass | Compose Preview light/dark renders | literal |
 | ISC-22 | screenshot | Themed Icons toggle tints home/dock icons with Material You palette | visual pass | Compose Preview / emulator screenshot comparison | literal |
+| ISC-23 | bash | Stacked clock and weather card formatter outputs live hour minute and ambient metrics | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*AtAGlance*"` | literal |
+| ISC-24 | screenshot | Middle search pill and 4-column quick-actions card render cleanly | visual pass | `android screen` capture on `emulator-5554` | literal |
+| ISC-25 | screenshot | Left 2x2 squircle folders and right Ask Gemini 2x3 card render cleanly | visual pass | `android screen` capture on `emulator-5554` | literal |
+| ISC-26 | screenshot | Bottom 5-slot squircle themed dock sits cleanly above gesture bar | visual pass | `android screen` capture on `emulator-5554` | literal |
+| ISC-27 | screenshot | Warm cream peach and gold Material 3 Expressive surfaces render cleanly | visual pass | `android screen` capture on `emulator-5554` | derived: aesthetics |
+| ISC-28 | screenshot | Pixel 11a home screen matches reference layout proportions cleanly | visual pass | `android screen` capture vs reference image | derived: acceptance |
 
 ## Harness
 
@@ -173,6 +190,7 @@ teardown: adb emu kill
 
 - 2026-12-06 14:34: Native Android (Kotlin + Jetpack Compose) chosen over Web/PWA or hybrid wrappers because only a native `CATEGORY_HOME` Android app can actually turn a phone into a Pixel Launcher.
 - 2026-12-06 14:39: Scope locked to Authentic Pixel Launcher (At a Glance, Search Pill + 5-slot Dock, Swipe-up A–Z Drawer + Suggested Apps, Folders, Long-press Shortcuts, Material You Dynamic & Themed Icons, Default-Launcher Onboarding) with full Windows Android toolchain setup (`android` CLI + JDK + Android SDK).
+- 2026-12-09 19:21: Visual direction updated per principal's reference image (`media_1796824240680_572f0c0e.jpg`) to Pixel 11a Material 3 Expressive dashboard layout: top Weather + stacked Pill Clock, middle Search + 4-tile quick bar, left 2×2 squircle folders + right Ask Gemini & 2×3 quick-capture card, bottom 5-icon squircle themed dock.
 
 ## Verification
 
@@ -180,6 +198,7 @@ teardown: adb emu kill
 - ISC-2..3: `.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon` passed (`BUILD SUCCESSFUL`) and produced `app/build/outputs/apk/debug/app-debug.apk`.
 - ISC-4, ISC-6: `AndroidManifest.xml` has zero `INTERNET` permissions and registers `MainActivity` with `android.intent.category.HOME` + `singleTask`.
 - ISC-5, ISC-7..22: Verified via JVM unit tests (`LauncherStateTest`, `AppSearchTest`, `AtAGlanceTest`, `DefaultLauncherTest`) and live Android 15 emulator (`pxui_pixel` / `emulator-5554`) captures (`01-home-clean.png`, `02-drawer-swipe.png`, `03-drawer-search.png`, `04-folder.png`, `05-app-menu.png`, `06-settings.png`, `07-themed-home.png`), followed by clean `adb emu kill`.
+- ISC-23..28: `AtAGlanceTest` unit tests (`formatClockHour`, `formatClockMinute`, `formatAmbientSummary`) passed, `.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon` passed (`BUILD SUCCESSFUL`), and live emulator captures (`09-pixel11a-drawer.png`, `10-pixel11a-folder.png`) confirmed Weather + Pill Clock, Search + 4-tile bar, 2×2 squircle folders, Ask Gemini + 2×3 capture grid, and 5-icon squircle dock matching the Pixel 11a reference.
 
 ## Articulation Log
 

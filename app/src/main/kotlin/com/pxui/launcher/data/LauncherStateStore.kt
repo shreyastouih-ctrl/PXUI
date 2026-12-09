@@ -79,42 +79,67 @@ object LauncherStateReducer {
         val remainingApps = installedApps.filter { it.key.stableId !in usedKeys }
         val homeItems = mutableListOf<HomeSlotItem>()
 
-        // Place clean bottom-row / mid-row Pixel pins on page 0 so At a Glance breathes at the top.
-        val workspaceApps = remainingApps.take(8)
-        var row = 3
-        var col = 0
-        for ((idx, app) in workspaceApps.withIndex()) {
-            if (idx == 4 && remainingApps.size >= 10) {
-                val googleApps = remainingApps
-                    .filter { it.packageName.contains("google", ignoreCase = true) }
-                    .take(4)
-                val folderApps = (if (googleApps.size >= 2) googleApps else remainingApps.drop(8).take(4))
-                    .map { it.key }
-                val folderTitle = if (googleApps.size >= 2) "Google" else "Apps"
-                if (folderApps.size >= 2) {
-                    homeItems.add(
-                        HomeSlotItem.FolderItem(
-                            id = "folder-essentials",
-                            title = folderTitle,
-                            appKeys = folderApps,
-                            page = 0,
-                            row = row,
-                            col = col,
-                        )
-                    )
-                    col++
-                    if (col >= LauncherLayoutState.GRID_COLS) {
-                        col = 0
-                        row++
+        // Seed up to 4 Pixel 11a squircle folders for the left 2x2 workspace grid.
+        val folderSpecs = listOf(
+            "folder-google" to ("Google" to listOf("google", "gmail", "drive", "calendar", "maps")),
+            "folder-media" to ("Media" to listOf("youtube", "music", "video", "photos", "files")),
+            "folder-social" to ("Social" to listOf("contacts", "phone", "messaging", "chat", "meet")),
+            "folder-tools" to ("Tools" to listOf("settings", "clock", "calc", "safety", "keep")),
+        )
+        val assignedToFolder = mutableSetOf<String>()
+        val buckets = folderSpecs.map { (_, spec) ->
+            val (title, tokens) = spec
+            val firstPass = remainingApps.filter { app ->
+                app.key.stableId !in assignedToFolder &&
+                    tokens.any { t ->
+                        app.packageName.contains(t, ignoreCase = true) ||
+                            app.label.contains(t, ignoreCase = true)
                     }
-                    continue
-                }
+            }.take(3)
+            firstPass.forEach { assignedToFolder.add(it.key.stableId) }
+            title to firstPass.toMutableList()
+        }
+
+        // Top up folders round-robin so every folder looks balanced even on light app counts.
+        val leftovers = remainingApps.filter { it.key.stableId !in assignedToFolder }.toMutableList()
+        var cursor = 0
+        while (leftovers.isNotEmpty() && buckets.any { it.second.size < 4 }) {
+            val target = buckets[cursor % buckets.size].second
+            if (target.size < 4) {
+                val next = leftovers.removeAt(0)
+                assignedToFolder.add(next.key.stableId)
+                target.add(next)
             }
+            cursor++
+        }
+
+        val coords = listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1)
+        buckets.forEachIndexed { idx, (title, appsList) ->
+            if (appsList.size >= 2) {
+                val (row, col) = coords[idx]
+                homeItems.add(
+                    HomeSlotItem.FolderItem(
+                        id = folderSpecs[idx].first,
+                        title = title,
+                        appKeys = appsList.map { it.key },
+                        page = 0,
+                        row = row,
+                        col = col,
+                    )
+                )
+            }
+        }
+
+        // Seed any extra apps onto page 1 so horizontal swipe still offers a classic app grid.
+        val page1Apps = remainingApps.filter { it.key.stableId !in assignedToFolder }.take(12)
+        var row = 0
+        var col = 0
+        for (app in page1Apps) {
             homeItems.add(
                 HomeSlotItem.AppPin(
                     id = "pin-${app.packageName}-${app.activityName}",
                     appKey = app.key,
-                    page = 0,
+                    page = 1,
                     row = row,
                     col = col,
                 )
@@ -124,7 +149,6 @@ object LauncherStateReducer {
                 col = 0
                 row++
             }
-            if (row >= LauncherLayoutState.GRID_ROWS) break
         }
 
         return LauncherLayoutState(

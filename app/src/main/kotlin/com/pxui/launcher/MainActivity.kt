@@ -7,6 +7,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pxui.launcher.ui.LauncherViewModel
 import com.pxui.launcher.ui.PixelLauncherRoot
 import com.pxui.launcher.ui.theme.PXUITheme
@@ -23,7 +25,11 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            PXUITheme(dynamicColor = true) {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            PXUITheme(
+                dynamicColor = true,
+                useWarmExpressivePalette = state.layoutState.prefs.useWarmExpressivePalette,
+            ) {
                 PixelLauncherRoot(viewModel = viewModel)
             }
         }

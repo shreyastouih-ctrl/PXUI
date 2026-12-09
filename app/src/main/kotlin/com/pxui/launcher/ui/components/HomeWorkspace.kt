@@ -60,10 +60,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.pxui.launcher.data.AppIconAssets
+import com.pxui.launcher.data.AtAGlanceSnapshot
 import com.pxui.launcher.model.AppKey
 import com.pxui.launcher.model.HomeSlotItem
 import com.pxui.launcher.model.InstalledApp
 import com.pxui.launcher.model.LauncherLayoutState
+import com.pxui.launcher.ui.theme.LocalPixel11aColors
 
 /**
  * Multi-page Pixel home workspace (4x5 grid) with At a Glance, folders, and page dots.
@@ -71,6 +73,8 @@ import com.pxui.launcher.model.LauncherLayoutState
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeWorkspace(
+    snapshot: AtAGlanceSnapshot,
+    showAtAGlance: Boolean,
     homeItems: List<HomeSlotItem>,
     appsByKey: Map<AppKey, InstalledApp>,
     iconCache: Map<AppKey, AppIconAssets>,
@@ -79,6 +83,19 @@ fun HomeWorkspace(
     onAppLongClick: (InstalledApp, HomeSlotItem.AppPin) -> Unit,
     onFolderClick: (HomeSlotItem.FolderItem) -> Unit,
     onEmptyLongPress: () -> Unit,
+    onWeatherClick: () -> Unit,
+    onClockClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onVoiceClick: () -> Unit,
+    onOpenDrawerClick: () -> Unit,
+    onMessagesClick: () -> Unit,
+    onBrowserClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onGeminiClick: () -> Unit,
+    onCameraClick: () -> Unit,
+    onGalleryClick: () -> Unit,
+    onFilesClick: () -> Unit,
+    onVideoClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pageCount = remember(homeItems) {
@@ -107,61 +124,96 @@ fun HomeWorkspace(
                 .fillMaxWidth()
                 .weight(1f),
         ) { page ->
-            val pageItems = remember(homeItems, page) {
-                homeItems
-                    .filter { it.page == page }
-                    .associateBy { it.row to it.col }
-            }
+            if (page == 0) {
+                val page0Folders = remember(homeItems) {
+                    homeItems.filterIsInstance<HomeSlotItem.FolderItem>().filter { it.page == 0 }
+                }
+                val page0Pins = remember(homeItems) {
+                    homeItems.filterIsInstance<HomeSlotItem.AppPin>().filter { it.page == 0 }
+                }
+                Pixel11aDashboard(
+                    snapshot = snapshot,
+                    showAtAGlance = showAtAGlance,
+                    folders = page0Folders,
+                    extraPins = page0Pins,
+                    appsByKey = appsByKey,
+                    iconCache = iconCache,
+                    themedIcons = themedIcons,
+                    onWeatherClick = onWeatherClick,
+                    onClockClick = onClockClick,
+                    onSearchClick = onSearchClick,
+                    onVoiceClick = onVoiceClick,
+                    onOpenDrawerClick = onOpenDrawerClick,
+                    onMessagesClick = onMessagesClick,
+                    onBrowserClick = onBrowserClick,
+                    onSettingsClick = onSettingsClick,
+                    onGeminiClick = onGeminiClick,
+                    onCameraClick = onCameraClick,
+                    onGalleryClick = onGalleryClick,
+                    onFilesClick = onFilesClick,
+                    onVideoClick = onVideoClick,
+                    onFolderClick = onFolderClick,
+                    onAppClick = onAppClick,
+                    onAppLongClick = onAppLongClick,
+                )
+            } else {
+                val pageItems = remember(homeItems, page) {
+                    homeItems
+                        .filter { it.page == page }
+                        .associateBy { it.row to it.col }
+                }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 14.dp),
-                verticalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                for (row in 0 until LauncherLayoutState.GRID_ROWS) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        for (col in 0 until LauncherLayoutState.GRID_COLS) {
-                            val slotItem = pageItems[row to col]
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                when (slotItem) {
-                                    is HomeSlotItem.AppPin -> {
-                                        val app = appsByKey[slotItem.appKey]
-                                        if (app != null) {
-                                            PixelAppTile(
-                                                app = app,
-                                                iconAssets = iconCache[app.key],
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
+                    verticalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    for (row in 0 until LauncherLayoutState.GRID_ROWS) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            for (col in 0 until LauncherLayoutState.GRID_COLS) {
+                                val slotItem = pageItems[row to col]
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    when (slotItem) {
+                                        is HomeSlotItem.AppPin -> {
+                                            val app = appsByKey[slotItem.appKey]
+                                            if (app != null) {
+                                                PixelAppTile(
+                                                    app = app,
+                                                    iconAssets = iconCache[app.key],
+                                                    themed = themedIcons,
+                                                    showLabel = true,
+                                                    onWallpaper = true,
+                                                    useSquirclePlate = true,
+                                                    iconSize = 54.dp,
+                                                    onClick = { onAppClick(app) },
+                                                    onLongClick = { onAppLongClick(app, slotItem) },
+                                                )
+                                            }
+                                        }
+                                        is HomeSlotItem.FolderItem -> {
+                                            Pixel11aSquircleFolderTile(
+                                                folder = slotItem,
+                                                appsByKey = appsByKey,
+                                                iconCache = iconCache,
                                                 themed = themedIcons,
-                                                showLabel = true,
-                                                onWallpaper = true,
-                                                iconSize = 54.dp,
-                                                onClick = { onAppClick(app) },
-                                                onLongClick = { onAppLongClick(app, slotItem) },
+                                                onClick = { onFolderClick(slotItem) },
                                             )
                                         }
-                                    }
-                                    is HomeSlotItem.FolderItem -> {
-                                        PixelFolderTile(
-                                            folder = slotItem,
-                                            appsByKey = appsByKey,
-                                            iconCache = iconCache,
-                                            themed = themedIcons,
-                                            onClick = { onFolderClick(slotItem) },
-                                        )
-                                    }
-                                    null -> {
-                                        Spacer(modifier = Modifier.size(54.dp))
+                                        null -> {
+                                            Spacer(modifier = Modifier.size(54.dp))
+                                        }
                                     }
                                 }
                             }
@@ -288,6 +340,7 @@ fun FolderPopupDialog(
 ) {
     var titleText by remember(folder.id, folder.title) { mutableStateOf(folder.title) }
     var editingItems by remember(folder.id) { mutableStateOf(false) }
+    val palette = LocalPixel11aColors.current
 
     Dialog(onDismissRequest = {
         if (titleText != folder.title) onRename(titleText)
@@ -298,7 +351,7 @@ fun FolderPopupDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp),
             shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = palette.cardSurface,
             tonalElevation = 8.dp,
         ) {
             Column(
@@ -318,10 +371,10 @@ fun FolderPopupDialog(
                         },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.titleLarge.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = palette.inkPrimary,
                             fontWeight = FontWeight.Medium,
                         ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        cursorBrush = SolidColor(palette.inkPrimary),
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = 8.dp),
@@ -330,7 +383,7 @@ fun FolderPopupDialog(
                     Text(
                         text = if (editingItems) "Done" else "Edit",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = palette.inkPrimary,
                         modifier = Modifier
                             .clip(CircleShape)
                             .clickable { editingItems = !editingItems }
@@ -356,7 +409,8 @@ fun FolderPopupDialog(
                                 themed = themedIcons,
                                 showLabel = true,
                                 onWallpaper = false,
-                                iconSize = 52.dp,
+                                useSquirclePlate = true,
+                                iconSize = 54.dp,
                                 onClick = { onAppClick(app) },
                                 onLongClick = { onAppLongClick(app) },
                             )

@@ -82,10 +82,11 @@ data class DockPin(
  */
 @Serializable
 data class LauncherPrefs(
-    val themedIcons: Boolean = false,
+    val themedIcons: Boolean = true,
     val showAtAGlance: Boolean = true,
     val autoOpenKeyboardInDrawer: Boolean = false,
     val onboardingDismissed: Boolean = false,
+    val useWarmExpressivePalette: Boolean = true,
 )
 
 /**

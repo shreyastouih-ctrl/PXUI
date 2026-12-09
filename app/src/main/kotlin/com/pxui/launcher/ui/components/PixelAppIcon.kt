@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,10 +40,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pxui.launcher.data.AppIconAssets
 import com.pxui.launcher.model.InstalledApp
+import com.pxui.launcher.ui.theme.LocalPixel11aColors
+
+private val Pixel11aSquircleDropShape = RoundedCornerShape(
+    topStart = 24.dp,
+    topEnd = 24.dp,
+    bottomStart = 18.dp,
+    bottomEnd = 18.dp,
+)
 
 /**
- * Renders a Pixel-style circular/adaptive app icon, supporting Material You monochrome
- * themed-icon rendering and optional drop-shadowed workspace labels.
+ * Renders a Pixel-style circular or Pixel 11a squircle-drop app icon, supporting Material You
+ * monochrome themed-icon rendering and optional drop-shadowed workspace labels.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -52,6 +61,7 @@ fun PixelAppTile(
     themed: Boolean,
     showLabel: Boolean = true,
     onWallpaper: Boolean = true,
+    useSquirclePlate: Boolean = false,
     iconSize: Dp = 54.dp,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -69,7 +79,7 @@ fun PixelAppTile(
                     onLongClick()
                 },
             )
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
@@ -78,11 +88,12 @@ fun PixelAppTile(
             packageName = app.packageName,
             iconAssets = iconAssets,
             themed = themed,
+            useSquirclePlate = useSquirclePlate,
             size = iconSize,
         )
 
         if (showLabel) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = app.label,
                 maxLines = 1,
@@ -91,10 +102,10 @@ fun PixelAppTile(
                 style = if (onWallpaper) {
                     TextStyle(
                         color = Color.White,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         shadow = Shadow(
-                            color = Color.Black.copy(alpha = 0.60f),
+                            color = Color.Black.copy(alpha = 0.62f),
                             offset = Offset(0f, 1.5f),
                             blurRadius = 5f,
                         ),
@@ -118,20 +129,29 @@ fun PixelIconDisc(
     iconAssets: AppIconAssets?,
     themed: Boolean,
     size: Dp,
+    useSquirclePlate: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalPixel11aColors.current
     val monochromeFilter = remember {
         ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+    }
+    val plateShape = if (useSquirclePlate) Pixel11aSquircleDropShape else CircleShape
+    val plateColor = when {
+        themed && useSquirclePlate -> palette.dockPlate
+        themed -> MaterialTheme.colorScheme.primaryContainer
+        else -> Color.Transparent
+    }
+    val glyphTint = if (useSquirclePlate) {
+        palette.dockIconTint
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
     }
 
     Surface(
         modifier = modifier.size(size),
-        shape = CircleShape,
-        color = if (themed) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            Color.Transparent
-        },
+        shape = plateShape,
+        color = plateColor,
         tonalElevation = if (themed) 2.dp else 0.dp,
     ) {
         Box(
@@ -144,10 +164,10 @@ fun PixelIconDisc(
                         bitmap = iconAssets.monochromeIcon,
                         contentDescription = label,
                         contentScale = ContentScale.Fit,
-                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer),
+                        colorFilter = ColorFilter.tint(glyphTint),
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(size * 0.16f),
+                            .padding(size * 0.15f),
                     )
                 }
                 themed && iconAssets?.fullIcon != null -> {
@@ -156,11 +176,11 @@ fun PixelIconDisc(
                         contentDescription = label,
                         contentScale = ContentScale.Crop,
                         colorFilter = monochromeFilter,
-                        alpha = 0.88f,
+                        alpha = 0.86f,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(size * 0.12f)
-                            .clip(CircleShape),
+                            .clip(plateShape),
                     )
                 }
                 iconAssets?.fullIcon != null -> {
@@ -170,7 +190,7 @@ fun PixelIconDisc(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(CircleShape),
+                            .clip(plateShape),
                     )
                 }
                 else -> {
@@ -181,8 +201,8 @@ fun PixelIconDisc(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
-                                color = accent ?: MaterialTheme.colorScheme.primaryContainer,
-                                shape = CircleShape,
+                                color = accent ?: plateColor,
+                                shape = plateShape,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -191,11 +211,7 @@ fun PixelIconDisc(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = (size.value * 0.40f).sp,
-                                color = if (themed) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    Color.White
-                                },
+                                color = if (themed) glyphTint else Color.White,
                             ),
                         )
                     }

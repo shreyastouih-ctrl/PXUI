@@ -61,12 +61,11 @@ import com.pxui.launcher.model.InstalledApp
 import com.pxui.launcher.model.LauncherPrefs
 import com.pxui.launcher.ui.components.AppActionPopup
 import com.pxui.launcher.ui.components.AppDrawerSheet
-import com.pxui.launcher.ui.components.AtAGlanceHeader
 import com.pxui.launcher.ui.components.DefaultLauncherBanner
 import com.pxui.launcher.ui.components.FolderPopupDialog
 import com.pxui.launcher.ui.components.HomeSettingsScreen
 import com.pxui.launcher.ui.components.HomeWorkspace
-import com.pxui.launcher.ui.components.PixelSearchAndDock
+import com.pxui.launcher.ui.components.Pixel11aDockRow
 import com.pxui.launcher.ui.components.WorkspaceOptionsSheet
 import com.pxui.launcher.ui.theme.PXUITheme
 import kotlinx.coroutines.coroutineScope
@@ -90,9 +89,19 @@ fun PixelLauncherRoot(
         viewModel.refreshDefaultLauncherStatus()
     }
 
-    LaunchedEffect(state.installedApps) {
+    LaunchedEffect(state.installedApps, state.layoutState.dockPins, state.layoutState.homeItems) {
+        val priorityKeys = buildSet {
+            state.layoutState.dockPins.forEach { add(it.appKey) }
+            state.layoutState.homeItems.forEach { item ->
+                when (item) {
+                    is HomeSlotItem.AppPin -> if (item.page == 0) add(item.appKey)
+                    is HomeSlotItem.FolderItem -> if (item.page == 0) addAll(item.appKeys)
+                }
+            }
+        }
+        val ordered = state.installedApps.sortedByDescending { it.key in priorityKeys }
         coroutineScope {
-            state.installedApps
+            ordered
                 .filter { it.key !in iconCache }
                 .forEach { app ->
                     launch {
@@ -161,6 +170,9 @@ fun PixelLauncherRoot(
         onToggleThemedIcons = { enabled ->
             viewModel.updatePrefs { it.copy(themedIcons = enabled) }
         },
+        onToggleWarmPalette = { enabled ->
+            viewModel.updatePrefs { it.copy(useWarmExpressivePalette = enabled) }
+        },
         onToggleAtAGlance = { enabled ->
             viewModel.updatePrefs { it.copy(showAtAGlance = enabled) }
         },
@@ -168,9 +180,16 @@ fun PixelLauncherRoot(
             viewModel.updatePrefs { it.copy(autoOpenKeyboardInDrawer = enabled) }
         },
         onVoiceSearchClick = { viewModel.appsRepository.openVoiceSearch() },
-        onLensClick = { viewModel.appsRepository.openWebSearch() },
-        onAtAGlanceDateClick = { viewModel.appsRepository.openCalendar() },
-        onAtAGlanceStatusClick = { viewModel.appsRepository.openClockOrAlarms() },
+        onWeatherClick = { viewModel.appsRepository.openWebSearch() },
+        onClockClick = { viewModel.appsRepository.openClockOrAlarms() },
+        onMessagesClick = { viewModel.appsRepository.openMessages() },
+        onBrowserClick = { viewModel.appsRepository.openBrowser() },
+        onSystemSettingsClick = { viewModel.appsRepository.openSystemSettings() },
+        onGeminiClick = { viewModel.appsRepository.openAssistantOrGemini() },
+        onCameraClick = { viewModel.appsRepository.openCamera() },
+        onGalleryClick = { viewModel.appsRepository.openGallery() },
+        onFilesClick = { viewModel.appsRepository.openFiles() },
+        onVideoClick = { viewModel.appsRepository.openVideo() },
     )
 }
 
@@ -210,12 +229,20 @@ fun PixelLauncherContent(
     onSetDefaultLauncher: () -> Unit,
     onDismissOnboarding: () -> Unit,
     onToggleThemedIcons: (Boolean) -> Unit,
+    onToggleWarmPalette: (Boolean) -> Unit,
     onToggleAtAGlance: (Boolean) -> Unit,
     onToggleAutoKeyboard: (Boolean) -> Unit,
     onVoiceSearchClick: () -> Unit,
-    onLensClick: () -> Unit,
-    onAtAGlanceDateClick: () -> Unit,
-    onAtAGlanceStatusClick: () -> Unit,
+    onWeatherClick: () -> Unit,
+    onClockClick: () -> Unit,
+    onMessagesClick: () -> Unit,
+    onBrowserClick: () -> Unit,
+    onSystemSettingsClick: () -> Unit,
+    onGeminiClick: () -> Unit,
+    onCameraClick: () -> Unit,
+    onGalleryClick: () -> Unit,
+    onFilesClick: () -> Unit,
+    onVideoClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -342,23 +369,17 @@ fun PixelLauncherContent(
         ) {
             Spacer(modifier = Modifier.height(10.dp))
 
-            if (state.layoutState.prefs.showAtAGlance) {
-                AtAGlanceHeader(
-                    snapshot = state.atAGlance,
-                    onDateClick = onAtAGlanceDateClick,
-                    onStatusClick = onAtAGlanceStatusClick,
-                )
-            }
-
             if (!state.isDefaultLauncher && !state.layoutState.prefs.onboardingDismissed) {
                 DefaultLauncherBanner(
                     onSetDefaultClick = onSetDefaultLauncher,
                     onDismissClick = onDismissOnboarding,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+                    modifier = Modifier.padding(bottom = 10.dp),
                 )
             }
 
             HomeWorkspace(
+                snapshot = state.atAGlance,
+                showAtAGlance = state.layoutState.prefs.showAtAGlance,
                 homeItems = state.layoutState.homeItems,
                 appsByKey = state.appsByKey,
                 iconCache = iconCache,
@@ -369,12 +390,25 @@ fun PixelLauncherContent(
                 },
                 onFolderClick = onFolderClick,
                 onEmptyLongPress = onEmptyWorkspaceLongPress,
+                onWeatherClick = onWeatherClick,
+                onClockClick = onClockClick,
+                onSearchClick = { onOpenDrawer(true) },
+                onVoiceClick = onVoiceSearchClick,
+                onOpenDrawerClick = { onOpenDrawer(false) },
+                onMessagesClick = onMessagesClick,
+                onBrowserClick = onBrowserClick,
+                onSettingsClick = onSystemSettingsClick,
+                onGeminiClick = onGeminiClick,
+                onCameraClick = onCameraClick,
+                onGalleryClick = onGalleryClick,
+                onFilesClick = onFilesClick,
+                onVideoClick = onVideoClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
             )
 
-            PixelSearchAndDock(
+            Pixel11aDockRow(
                 dockPins = state.layoutState.dockPins,
                 appsByKey = state.appsByKey,
                 iconCache = iconCache,
@@ -383,9 +417,6 @@ fun PixelLauncherContent(
                 onAppLongClick = { app ->
                     onAppLongClick(app, AppActionOrigin.DOCK_PIN, null, null)
                 },
-                onSearchBarClick = { onOpenDrawer(true) },
-                onVoiceClick = onVoiceSearchClick,
-                onLensClick = onLensClick,
             )
         }
 
@@ -493,6 +524,7 @@ fun PixelLauncherContent(
                 prefs = state.layoutState.prefs,
                 isDefaultLauncher = state.isDefaultLauncher,
                 onToggleThemedIcons = onToggleThemedIcons,
+                onToggleWarmPalette = onToggleWarmPalette,
                 onToggleAtAGlance = onToggleAtAGlance,
                 onToggleAutoKeyboard = onToggleAutoKeyboard,
                 onSetDefaultLauncher = onSetDefaultLauncher,
@@ -505,7 +537,7 @@ fun PixelLauncherContent(
 }
 
 private fun previewSampleState(
-    themedIcons: Boolean = false,
+    themedIcons: Boolean = true,
     drawerOpen: Boolean = false,
     showSettings: Boolean = false,
 ): LauncherUiState {
@@ -533,38 +565,44 @@ private fun previewSampleState(
         installedApps = apps,
         layoutState = layout,
         atAGlance = AtAGlanceSnapshot(
-            dateLine = "Sun, Dec 6",
+            dateLine = "Sat, May 30",
             statusLine = "Charging · 88%",
+            hourLine = "01",
+            minuteLine = "20",
+            alarmCaption = "Mon 2:15 AM",
+            tempLabel = "61°",
+            feelsLikeLabel = "Feels like 57°",
+            rangeLabel = "62° · 51°",
             isCharging = true,
         ),
-        isDefaultLauncher = false,
+        isDefaultLauncher = true,
         isDrawerOpen = drawerOpen,
         showSettings = showSettings,
     )
 }
 
-@Preview(showBackground = true, widthDp = 412, heightDp = 915, name = "Home Screen Light")
+@Preview(showBackground = true, widthDp = 412, heightDp = 915, name = "Pixel 11a Light")
 @Composable
 fun HomeScreenLightPreview() {
-    PXUITheme(darkTheme = false, dynamicColor = false) {
+    PXUITheme(darkTheme = false, dynamicColor = false, useWarmExpressivePalette = true) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF42638C), Color(0xFF7B9AB8), Color(0xFF2B4361))
+                        listOf(Color(0xFF1A100D), Color(0xFFB3572A), Color(0xFF281510))
                     )
                 ),
         ) {
-            PreviewLauncherShell(previewSampleState(themedIcons = false))
+            PreviewLauncherShell(previewSampleState(themedIcons = true))
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 412, heightDp = 915, name = "Home Dark Themed Icons")
+@Preview(showBackground = true, widthDp = 412, heightDp = 915, name = "Pixel 11a Dark")
 @Composable
 fun HomeScreenDarkThemedIconsPreview() {
-    PXUITheme(darkTheme = true, dynamicColor = false) {
+    PXUITheme(darkTheme = true, dynamicColor = false, useWarmExpressivePalette = true) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -629,11 +667,19 @@ private fun PreviewLauncherShell(state: LauncherUiState) {
         onSetDefaultLauncher = {},
         onDismissOnboarding = {},
         onToggleThemedIcons = {},
+        onToggleWarmPalette = {},
         onToggleAtAGlance = {},
         onToggleAutoKeyboard = {},
         onVoiceSearchClick = {},
-        onLensClick = {},
-        onAtAGlanceDateClick = {},
-        onAtAGlanceStatusClick = {},
+        onWeatherClick = {},
+        onClockClick = {},
+        onMessagesClick = {},
+        onBrowserClick = {},
+        onSystemSettingsClick = {},
+        onGeminiClick = {},
+        onCameraClick = {},
+        onGalleryClick = {},
+        onFilesClick = {},
+        onVideoClick = {},
     )
 }

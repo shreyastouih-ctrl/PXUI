@@ -299,7 +299,84 @@ class InstalledAppsRepository(private val context: Context) {
         val clock = Intent("android.intent.action.SHOW_ALARMS").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { context.startActivity(clock) }
+        if (!runCatching { context.startActivity(clock); true }.getOrDefault(false)) {
+            launchFirstMatching(listOf("deskclock", "clock"))
+        }
+    }
+
+    fun openAssistantOrGemini() {
+        val launchedGemini = launchFirstMatching(listOf("bard", "gemini", "googlequicksearchbox"))
+        if (!launchedGemini) {
+            val assist = Intent(Intent.ACTION_VOICE_COMMAND).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (!runCatching { context.startActivity(assist); true }.getOrDefault(false)) {
+                openWebSearch()
+            }
+        }
+    }
+
+    fun openCamera() {
+        if (!launchFirstMatching(listOf("camera"))) {
+            val cam = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(cam) }
+        }
+    }
+
+    fun openGallery() {
+        if (!launchFirstMatching(listOf("photos", "gallery"))) {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                type = "image/*"
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(intent) }
+        }
+    }
+
+    fun openFiles() {
+        if (!launchFirstMatching(listOf("documentsui", "files"))) {
+            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "*/*"
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(intent) }
+        }
+    }
+
+    fun openVideo() {
+        if (!launchFirstMatching(listOf("youtube", "video", "vlc"))) {
+            openCamera()
+        }
+    }
+
+    fun openMessages() {
+        launchFirstMatching(listOf("messaging", "messages", "sms"))
+    }
+
+    fun openBrowser() {
+        if (!launchFirstMatching(listOf("chrome", "browser", "firefox"))) {
+            openWebSearch()
+        }
+    }
+
+    fun openSystemSettings() {
+        val intent = Intent(Settings.ACTION_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun launchFirstMatching(tokens: List<String>): Boolean {
+        val apps = loadInstalledAppsSync()
+        val match = apps.firstOrNull { app ->
+            tokens.any { token ->
+                app.packageName.contains(token, ignoreCase = true) ||
+                    app.label.contains(token, ignoreCase = true)
+            }
+        } ?: return false
+        return launchApp(match.key)
     }
 
     private fun invalidatePackage(packageName: String) {
