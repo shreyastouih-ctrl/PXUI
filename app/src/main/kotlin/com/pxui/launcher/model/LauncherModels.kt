@@ -78,15 +78,47 @@ data class DockPin(
 )
 
 /**
+ * Built-in Material 3 Expressive visual palette presets.
+ */
+@Serializable
+enum class LauncherPalettePreset(val displayName: String) {
+    PIXEL_11A_WARM("Pixel 11a"),
+    WALLPAPER_DYNAMIC("Dynamic"),
+    MIDNIGHT_SLATE("Slate"),
+    SAGE_MINT("Sage"),
+    LAVENDER_DUSK("Lavender"),
+}
+
+/**
+ * User-selectable adaptive icon plate geometries for dock, folders, and apps.
+ */
+@Serializable
+enum class LauncherIconShape(val displayName: String) {
+    SQUIRCLE_DROP("Drop"),
+    CIRCLE("Circle"),
+    ROUNDED_SQUARE("Squircle"),
+    PILL_OVAL("Pill"),
+}
+
+/**
  * User-configurable Pixel Launcher preferences persisted locally.
  */
 @Serializable
 data class LauncherPrefs(
     val themedIcons: Boolean = true,
     val showAtAGlance: Boolean = true,
+    val showQuickBar: Boolean = true,
+    val showGeminiCard: Boolean = true,
+    val showDock: Boolean = true,
     val autoOpenKeyboardInDrawer: Boolean = false,
     val onboardingDismissed: Boolean = false,
     val useWarmExpressivePalette: Boolean = true,
+    val palettePreset: LauncherPalettePreset = LauncherPalettePreset.PIXEL_11A_WARM,
+    val iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
+    val cardOpacity: Float = 1.0f,
+    val locationLabel: String = "Current Location",
+    val clock24Hour: Boolean = false,
+    val drawerColumns: Int = 5,
 )
 
 /**

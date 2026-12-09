@@ -3,7 +3,9 @@ package com.pxui.launcher.data
 import com.pxui.launcher.model.AppKey
 import com.pxui.launcher.model.HomeSlotItem
 import com.pxui.launcher.model.InstalledApp
+import com.pxui.launcher.model.LauncherIconShape
 import com.pxui.launcher.model.LauncherLayoutState
+import com.pxui.launcher.model.LauncherPalettePreset
 import com.pxui.launcher.model.LauncherPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,5 +81,67 @@ class LauncherStateTest {
         val afterRemove = LauncherStateReducer.removeAppFromFolder(renamed, folder.id, pin2Key)
         val collapsed = afterRemove.homeItems.single() as HomeSlotItem.AppPin
         assertEquals(pin1.appKey, collapsed.appKey)
+    }
+
+    @Test
+    fun customizationPrefs_roundTripAllPresetsShapesAndToggles() {
+        LauncherPalettePreset.entries.forEach { preset ->
+            LauncherIconShape.entries.forEach { shape ->
+                val state = LauncherStateReducer.seedDefaults(
+                    installedApps = sampleApps,
+                    existingPrefs = LauncherPrefs(
+                        themedIcons = false,
+                        useWarmExpressivePalette = preset == LauncherPalettePreset.PIXEL_11A_WARM,
+                        palettePreset = preset,
+                        iconShape = shape,
+                        cardOpacity = 0.72f,
+                        showAtAGlance = true,
+                        showQuickBar = false,
+                        showGeminiCard = false,
+                        showDock = true,
+                        locationLabel = "Bengaluru",
+                        clock24Hour = true,
+                        drawerColumns = 4,
+                    ),
+                )
+                val roundTripped = LauncherStateReducer.decode(LauncherStateReducer.encode(state))
+                assertEquals(preset, roundTripped.prefs.palettePreset)
+                assertEquals(shape, roundTripped.prefs.iconShape)
+                assertEquals(0.72f, roundTripped.prefs.cardOpacity, 0.001f)
+                assertFalse(roundTripped.prefs.showQuickBar)
+                assertFalse(roundTripped.prefs.showGeminiCard)
+                assertTrue(roundTripped.prefs.clock24Hour)
+                assertEquals("Bengaluru", roundTripped.prefs.locationLabel)
+                assertEquals(4, roundTripped.prefs.drawerColumns)
+            }
+        }
+    }
+
+    @Test
+    fun folderState_toggleAppAddsAndRemovesCleanly() {
+        val keyA = AppKey("com.example.a", "Main")
+        val keyB = AppKey("com.example.b", "Main")
+        val keyC = AppKey("com.example.c", "Main")
+        val folder = HomeSlotItem.FolderItem(
+            id = "folder-test",
+            title = "Media",
+            appKeys = listOf(keyA, keyB),
+            page = 0,
+            row = 2,
+            col = 0,
+        )
+        val initial = LauncherLayoutState(homeItems = listOf(folder), seeded = true)
+
+        val added = LauncherStateReducer.toggleAppInFolder(initial, "folder-test", keyC)
+        val addedFolder = added.homeItems.single() as HomeSlotItem.FolderItem
+        assertEquals(listOf(keyA, keyB, keyC), addedFolder.appKeys)
+
+        val removedC = LauncherStateReducer.toggleAppInFolder(added, "folder-test", keyC)
+        val folderAfterRemove = removedC.homeItems.single() as HomeSlotItem.FolderItem
+        assertEquals(listOf(keyA, keyB), folderAfterRemove.appKeys)
+
+        val collapsedState = LauncherStateReducer.toggleAppInFolder(removedC, "folder-test", keyB)
+        val collapsedPin = collapsedState.homeItems.single() as HomeSlotItem.AppPin
+        assertEquals(keyA, collapsedPin.appKey)
     }
 }

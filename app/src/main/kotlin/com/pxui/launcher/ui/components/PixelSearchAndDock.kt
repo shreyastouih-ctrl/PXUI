@@ -15,11 +15,12 @@ import com.pxui.launcher.data.AppIconAssets
 import com.pxui.launcher.model.AppKey
 import com.pxui.launcher.model.DockPin
 import com.pxui.launcher.model.InstalledApp
+import com.pxui.launcher.model.LauncherIconShape
 import com.pxui.launcher.model.LauncherLayoutState
 
 /**
- * Pixel 11a 5-slot bottom dock using cohesive squircle-drop themed icon plates directly above
- * the navigation bar (search bar lives inside the middle expressive widget group).
+ * Pixel 11a 5-slot bottom dock using cohesive themed icon plates directly above the navigation
+ * bar (search bar lives inside the middle expressive widget group).
  */
 @Composable
 fun Pixel11aDockRow(
@@ -27,6 +28,7 @@ fun Pixel11aDockRow(
     appsByKey: Map<AppKey, InstalledApp>,
     iconCache: Map<AppKey, AppIconAssets>,
     themedIcons: Boolean,
+    iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
     onAppClick: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp) -> Unit,
     modifier: Modifier = Modifier,
@@ -55,6 +57,7 @@ fun Pixel11aDockRow(
                         themed = themedIcons,
                         showLabel = false,
                         useSquirclePlate = true,
+                        iconShape = iconShape,
                         iconSize = 56.dp,
                         onClick = { onAppClick(app) },
                         onLongClick = { onAppLongClick(app) },

@@ -292,6 +292,23 @@ object LauncherStateReducer {
         return state.copy(homeItems = updated)
     }
 
+    fun toggleAppInFolder(
+        state: LauncherLayoutState,
+        folderId: String,
+        appKey: AppKey,
+    ): LauncherLayoutState {
+        val folder = state.homeItems
+            .filterIsInstance<HomeSlotItem.FolderItem>()
+            .firstOrNull { it.id == folderId }
+            ?: return state
+
+        return if (appKey in folder.appKeys) {
+            removeAppFromFolder(state, folderId, appKey)
+        } else {
+            addAppToFolder(state, folderId, appKey)
+        }
+    }
+
     fun recordLaunch(state: LauncherLayoutState, packageName: String): LauncherLayoutState {
         val next = (listOf(packageName) + state.recentPackages.filterNot { it == packageName })
             .take(LauncherLayoutState.MAX_RECENTS)

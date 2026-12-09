@@ -63,6 +63,7 @@ import com.pxui.launcher.data.AtAGlanceSnapshot
 import com.pxui.launcher.model.AppKey
 import com.pxui.launcher.model.HomeSlotItem
 import com.pxui.launcher.model.InstalledApp
+import com.pxui.launcher.model.LauncherIconShape
 import com.pxui.launcher.ui.theme.LocalPixel11aColors
 
 /**
@@ -75,6 +76,11 @@ import com.pxui.launcher.ui.theme.LocalPixel11aColors
 fun Pixel11aDashboard(
     snapshot: AtAGlanceSnapshot,
     showAtAGlance: Boolean,
+    showQuickBar: Boolean,
+    showGeminiCard: Boolean,
+    locationLabel: String,
+    clock24Hour: Boolean,
+    iconShape: LauncherIconShape,
     folders: List<HomeSlotItem.FolderItem>,
     extraPins: List<HomeSlotItem.AppPin>,
     appsByKey: Map<AppKey, InstalledApp>,
@@ -115,6 +121,7 @@ fun Pixel11aDashboard(
             ) {
                 WeatherStatusCard(
                     snapshot = snapshot,
+                    locationLabel = locationLabel,
                     onClick = onWeatherClick,
                     modifier = Modifier
                         .weight(0.64f)
@@ -123,6 +130,7 @@ fun Pixel11aDashboard(
 
                 StackedPillClockCard(
                     snapshot = snapshot,
+                    clock24Hour = clock24Hour,
                     onClick = onClockClick,
                     modifier = Modifier
                         .weight(0.36f)
@@ -131,127 +139,129 @@ fun Pixel11aDashboard(
             }
         }
 
-        // Expressive Search Pill + 4-tile Quick Actions bar
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .clickable(onClick = onSearchClick),
-                shape = RoundedCornerShape(28.dp),
-                color = palette.cardSurface,
-                tonalElevation = 2.dp,
+        if (showQuickBar) {
+            // Expressive Search Pill + 4-tile Quick Actions bar
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Row(
+                Surface(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .clickable(onClick = onSearchClick),
+                    shape = RoundedCornerShape(28.dp),
+                    color = palette.cardSurface,
+                    tonalElevation = 2.dp,
                 ) {
-                    Surface(
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize(),
-                        shape = CircleShape,
-                        color = palette.innerTileSurface,
+                            .fillMaxSize()
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
+                        Surface(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .weight(1f)
+                                .fillMaxSize(),
+                            shape = CircleShape,
+                            color = palette.innerTileSurface,
                         ) {
-                            Box(
+                            Row(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .background(
-                                        color = palette.inkPrimary,
-                                        shape = RoundedCornerShape(6.dp),
-                                    ),
-                                contentAlignment = Alignment.Center,
+                                    .fillMaxSize()
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Search,
-                                    contentDescription = null,
-                                    tint = palette.cardSurface,
-                                    modifier = Modifier.size(14.dp),
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .background(
+                                            color = palette.inkPrimary,
+                                            shape = RoundedCornerShape(6.dp),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        tint = palette.cardSurface,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Search apps & web",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Normal,
+                                    ),
+                                    color = palette.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Search apps & web",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Normal,
-                                ),
-                                color = palette.inkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         }
-                    }
 
-                    Surface(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onVoiceClick),
-                        shape = CircleShape,
-                        color = palette.innerTileSurface,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Mic,
-                                contentDescription = "Voice search",
-                                tint = palette.inkPrimary,
-                                modifier = Modifier.size(19.dp),
-                            )
+                        Surface(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onVoiceClick),
+                            shape = CircleShape,
+                            color = palette.innerTileSurface,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Mic,
+                                    contentDescription = "Voice search",
+                                    tint = palette.inkPrimary,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                color = palette.cardSurface,
-                tonalElevation = 2.dp,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    color = palette.cardSurface,
+                    tonalElevation = 2.dp,
                 ) {
-                    QuickBarTile(
-                        icon = Icons.Outlined.Apps,
-                        label = "Apps",
-                        onClick = onOpenDrawerClick,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickBarTile(
-                        icon = Icons.Outlined.ChatBubbleOutline,
-                        label = "Messages",
-                        onClick = onMessagesClick,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickBarTile(
-                        icon = Icons.Outlined.Public,
-                        label = "Browser",
-                        onClick = onBrowserClick,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickBarTile(
-                        icon = Icons.Outlined.Settings,
-                        label = "Settings",
-                        onClick = onSettingsClick,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        QuickBarTile(
+                            icon = Icons.Outlined.Apps,
+                            label = "Apps",
+                            onClick = onOpenDrawerClick,
+                            modifier = Modifier.weight(1f),
+                        )
+                        QuickBarTile(
+                            icon = Icons.Outlined.ChatBubbleOutline,
+                            label = "Messages",
+                            onClick = onMessagesClick,
+                            modifier = Modifier.weight(1f),
+                        )
+                        QuickBarTile(
+                            icon = Icons.Outlined.Public,
+                            label = "Browser",
+                            onClick = onBrowserClick,
+                            modifier = Modifier.weight(1f),
+                        )
+                        QuickBarTile(
+                            icon = Icons.Outlined.Settings,
+                            label = "Customize",
+                            onClick = onSettingsClick,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -259,72 +269,119 @@ fun Pixel11aDashboard(
         Spacer(modifier = Modifier.weight(1f))
 
         // Lower split workspace: 2x2 Squircle Folders on left + Ask Gemini & 2x3 Capture card on right
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column(
-                modifier = Modifier.weight(0.42f),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val displayFolders = folders.take(4)
-                val fallbackPins = extraPins.take((4 - displayFolders.size).coerceAtLeast(0))
+        val displayFolders = folders.take(4)
+        val fallbackPins = extraPins.take((4 - displayFolders.size).coerceAtLeast(0))
 
-                for (r in 0..1) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        for (c in 0..1) {
-                            val idx = r * 2 + c
-                            val folder = displayFolders.getOrNull(idx)
-                            if (folder != null) {
-                                Pixel11aSquircleFolderTile(
-                                    folder = folder,
-                                    appsByKey = appsByKey,
-                                    iconCache = iconCache,
-                                    themed = themedIcons,
-                                    onClick = { onFolderClick(folder) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            } else {
-                                val pin = fallbackPins.getOrNull(idx - displayFolders.size)
-                                val app = pin?.let { appsByKey[it.appKey] }
-                                if (pin != null && app != null) {
-                                    PixelAppTile(
-                                        app = app,
-                                        iconAssets = iconCache[app.key],
+        if (showGeminiCard) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Column(
+                    modifier = Modifier.weight(0.42f),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    for (r in 0..1) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            for (c in 0..1) {
+                                val idx = r * 2 + c
+                                val folder = displayFolders.getOrNull(idx)
+                                if (folder != null) {
+                                    Pixel11aSquircleFolderTile(
+                                        folder = folder,
+                                        appsByKey = appsByKey,
+                                        iconCache = iconCache,
                                         themed = themedIcons,
-                                        showLabel = true,
-                                        onWallpaper = true,
-                                        useSquirclePlate = true,
-                                        iconSize = 58.dp,
-                                        onClick = { onAppClick(app) },
-                                        onLongClick = { onAppLongClick(app, pin) },
+                                        iconShape = iconShape,
+                                        onClick = { onFolderClick(folder) },
                                         modifier = Modifier.weight(1f),
                                     )
                                 } else {
-                                    Spacer(modifier = Modifier.weight(1f))
+                                    val pin = fallbackPins.getOrNull(idx - displayFolders.size)
+                                    val app = pin?.let { appsByKey[it.appKey] }
+                                    if (pin != null && app != null) {
+                                        PixelAppTile(
+                                            app = app,
+                                            iconAssets = iconCache[app.key],
+                                            themed = themedIcons,
+                                            showLabel = true,
+                                            onWallpaper = true,
+                                            useSquirclePlate = true,
+                                            iconShape = iconShape,
+                                            iconSize = 58.dp,
+                                            onClick = { onAppClick(app) },
+                                            onLongClick = { onAppLongClick(app, pin) },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    } else {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            AskGeminiCaptureCard(
-                onGeminiClick = onGeminiClick,
-                onCameraClick = onCameraClick,
-                onGalleryClick = onGalleryClick,
-                onFilesClick = onFilesClick,
-                onVideoClick = onVideoClick,
-                onSearchClick = onSearchClick,
-                onClockClick = onClockClick,
-                modifier = Modifier.weight(0.58f),
-            )
+                AskGeminiCaptureCard(
+                    onGeminiClick = onGeminiClick,
+                    onCameraClick = onCameraClick,
+                    onGalleryClick = onGalleryClick,
+                    onFilesClick = onFilesClick,
+                    onVideoClick = onVideoClick,
+                    onSearchClick = onSearchClick,
+                    onClockClick = onClockClick,
+                    modifier = Modifier.weight(0.58f),
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                for (idx in 0 until 4) {
+                    val folder = displayFolders.getOrNull(idx)
+                    if (folder != null) {
+                        Pixel11aSquircleFolderTile(
+                            folder = folder,
+                            appsByKey = appsByKey,
+                            iconCache = iconCache,
+                            themed = themedIcons,
+                            iconShape = iconShape,
+                            onClick = { onFolderClick(folder) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        val pin = fallbackPins.getOrNull(idx - displayFolders.size)
+                        val app = pin?.let { appsByKey[it.appKey] }
+                        if (pin != null && app != null) {
+                            PixelAppTile(
+                                app = app,
+                                iconAssets = iconCache[app.key],
+                                themed = themedIcons,
+                                showLabel = true,
+                                onWallpaper = true,
+                                useSquirclePlate = true,
+                                iconShape = iconShape,
+                                iconSize = 58.dp,
+                                onClick = { onAppClick(app) },
+                                onLongClick = { onAppLongClick(app, pin) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -332,6 +389,7 @@ fun Pixel11aDashboard(
 @Composable
 private fun WeatherStatusCard(
     snapshot: AtAGlanceSnapshot,
+    locationLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -352,7 +410,7 @@ private fun WeatherStatusCard(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Current Location",
+                text = locationLabel.ifBlank { "Current Location" },
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
@@ -401,6 +459,7 @@ private fun WeatherStatusCard(
 @Composable
 private fun StackedPillClockCard(
     snapshot: AtAGlanceSnapshot,
+    clock24Hour: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -437,7 +496,7 @@ private fun StackedPillClockCard(
                 verticalArrangement = Arrangement.spacedBy((-6).dp),
             ) {
                 Text(
-                    text = snapshot.hourLine,
+                    text = if (clock24Hour) snapshot.hour24Line else snapshot.hourLine,
                     style = TextStyle(
                         fontSize = 48.sp,
                         lineHeight = 46.sp,
@@ -699,6 +758,7 @@ fun Pixel11aSquircleFolderTile(
     appsByKey: Map<AppKey, InstalledApp>,
     iconCache: Map<AppKey, AppIconAssets>,
     themed: Boolean,
+    iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -709,6 +769,12 @@ fun Pixel11aSquircleFolderTile(
     val monochromeFilter = remember {
         ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
     }
+    val folderContainerShape = when (iconShape) {
+        LauncherIconShape.SQUIRCLE_DROP -> RoundedCornerShape(20.dp)
+        LauncherIconShape.CIRCLE -> CircleShape
+        LauncherIconShape.ROUNDED_SQUARE -> RoundedCornerShape(16.dp)
+        LauncherIconShape.PILL_OVAL -> RoundedCornerShape(percent = 36)
+    }
 
     Column(
         modifier = modifier
@@ -718,7 +784,7 @@ fun Pixel11aSquircleFolderTile(
     ) {
         Surface(
             modifier = Modifier.size(66.dp),
-            shape = RoundedCornerShape(20.dp),
+            shape = folderContainerShape,
             color = palette.cardSurface,
             tonalElevation = 2.dp,
         ) {

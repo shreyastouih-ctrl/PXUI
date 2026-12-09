@@ -14,12 +14,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,10 +30,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -64,7 +69,9 @@ import com.pxui.launcher.data.AtAGlanceSnapshot
 import com.pxui.launcher.model.AppKey
 import com.pxui.launcher.model.HomeSlotItem
 import com.pxui.launcher.model.InstalledApp
+import com.pxui.launcher.model.LauncherIconShape
 import com.pxui.launcher.model.LauncherLayoutState
+import com.pxui.launcher.model.LauncherPrefs
 import com.pxui.launcher.ui.theme.LocalPixel11aColors
 
 /**
@@ -74,11 +81,10 @@ import com.pxui.launcher.ui.theme.LocalPixel11aColors
 @Composable
 fun HomeWorkspace(
     snapshot: AtAGlanceSnapshot,
-    showAtAGlance: Boolean,
+    prefs: LauncherPrefs,
     homeItems: List<HomeSlotItem>,
     appsByKey: Map<AppKey, InstalledApp>,
     iconCache: Map<AppKey, AppIconAssets>,
-    themedIcons: Boolean,
     onAppClick: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp, HomeSlotItem.AppPin) -> Unit,
     onFolderClick: (HomeSlotItem.FolderItem) -> Unit,
@@ -133,12 +139,17 @@ fun HomeWorkspace(
                 }
                 Pixel11aDashboard(
                     snapshot = snapshot,
-                    showAtAGlance = showAtAGlance,
+                    showAtAGlance = prefs.showAtAGlance,
+                    showQuickBar = prefs.showQuickBar,
+                    showGeminiCard = prefs.showGeminiCard,
+                    locationLabel = prefs.locationLabel,
+                    clock24Hour = prefs.clock24Hour,
+                    iconShape = prefs.iconShape,
                     folders = page0Folders,
                     extraPins = page0Pins,
                     appsByKey = appsByKey,
                     iconCache = iconCache,
-                    themedIcons = themedIcons,
+                    themedIcons = prefs.themedIcons,
                     onWeatherClick = onWeatherClick,
                     onClockClick = onClockClick,
                     onSearchClick = onSearchClick,
@@ -192,10 +203,11 @@ fun HomeWorkspace(
                                                 PixelAppTile(
                                                     app = app,
                                                     iconAssets = iconCache[app.key],
-                                                    themed = themedIcons,
+                                                    themed = prefs.themedIcons,
                                                     showLabel = true,
                                                     onWallpaper = true,
                                                     useSquirclePlate = true,
+                                                    iconShape = prefs.iconShape,
                                                     iconSize = 54.dp,
                                                     onClick = { onAppClick(app) },
                                                     onLongClick = { onAppLongClick(app, slotItem) },
@@ -207,7 +219,8 @@ fun HomeWorkspace(
                                                 folder = slotItem,
                                                 appsByKey = appsByKey,
                                                 iconCache = iconCache,
-                                                themed = themedIcons,
+                                                themed = prefs.themedIcons,
+                                                iconShape = prefs.iconShape,
                                                 onClick = { onFolderClick(slotItem) },
                                             )
                                         }
@@ -324,23 +337,27 @@ fun PixelFolderTile(
 }
 
 /**
- * Pixel tonal floating folder card supporting app launch, inline renaming, and item removal.
+ * Pixel tonal floating folder card supporting app launch, inline renaming, and app add/remove.
  */
 @Composable
 fun FolderPopupDialog(
     folder: HomeSlotItem.FolderItem,
+    allApps: List<InstalledApp>,
     appsByKey: Map<AppKey, InstalledApp>,
     iconCache: Map<AppKey, AppIconAssets>,
     themedIcons: Boolean,
+    iconShape: LauncherIconShape,
     onRename: (String) -> Unit,
     onAppClick: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp) -> Unit,
     onRemoveApp: (AppKey) -> Unit,
+    onToggleApp: (AppKey) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var titleText by remember(folder.id, folder.title) { mutableStateOf(folder.title) }
     var editingItems by remember(folder.id) { mutableStateOf(false) }
     val palette = LocalPixel11aColors.current
+    val folderKeySet = remember(folder.appKeys) { folder.appKeys.toSet() }
 
     Dialog(onDismissRequest = {
         if (titleText != folder.title) onRename(titleText)
@@ -399,7 +416,9 @@ fun FolderPopupDialog(
                     contentPadding = PaddingValues(4.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = if (editingItems) 190.dp else 340.dp),
                 ) {
                     items(folderApps, key = { it.key.stableId }) { app ->
                         Box(contentAlignment = Alignment.TopEnd) {
@@ -410,6 +429,7 @@ fun FolderPopupDialog(
                                 showLabel = true,
                                 onWallpaper = false,
                                 useSquirclePlate = true,
+                                iconShape = iconShape,
                                 iconSize = 54.dp,
                                 onClick = { onAppClick(app) },
                                 onLongClick = { onAppLongClick(app) },
@@ -429,6 +449,59 @@ fun FolderPopupDialog(
                                         modifier = Modifier.padding(3.dp),
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                if (editingItems && allApps.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(color = palette.inkSecondary.copy(alpha = 0.22f))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Add or remove apps",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = palette.inkPrimary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp),
+                    ) {
+                        items(allApps, key = { "folder-pick-${it.key.stableId}" }) { candidate ->
+                            val checked = candidate.key in folderKeySet
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onToggleApp(candidate.key) }
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PixelIconDisc(
+                                    label = candidate.label,
+                                    packageName = candidate.packageName,
+                                    iconAssets = iconCache[candidate.key],
+                                    themed = themedIcons,
+                                    size = 32.dp,
+                                    iconShape = iconShape,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = candidate.label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { onToggleApp(candidate.key) },
+                                )
                             }
                         }
                     }
@@ -455,20 +528,20 @@ fun WorkspaceOptionsSheet(
     ) {
         Column(modifier = Modifier.padding(bottom = 24.dp)) {
             ListItem(
+                headlineContent = { Text("Customize Pixel Home") },
+                supportingContent = { Text("Colors, icon shapes, cards, widgets & layout") },
+                leadingContent = {
+                    Icon(Icons.Rounded.Palette, contentDescription = null)
+                },
+                modifier = Modifier.clickable(onClick = onHomeSettingsClick),
+            )
+            ListItem(
                 headlineContent = { Text("Wallpaper & style") },
                 supportingContent = { Text("Choose wallpaper and Material You palette") },
                 leadingContent = {
                     Icon(Icons.Rounded.Wallpaper, contentDescription = null)
                 },
                 modifier = Modifier.clickable(onClick = onWallpaperClick),
-            )
-            ListItem(
-                headlineContent = { Text("Home settings") },
-                supportingContent = { Text("Themed icons, At a Glance, default launcher") },
-                leadingContent = {
-                    Icon(Icons.Rounded.Settings, contentDescription = null)
-                },
-                modifier = Modifier.clickable(onClick = onHomeSettingsClick),
             )
             ListItem(
                 headlineContent = { Text("Reset home layout") },

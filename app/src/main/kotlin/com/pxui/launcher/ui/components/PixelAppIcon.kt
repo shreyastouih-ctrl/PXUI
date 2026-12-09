@@ -1,5 +1,6 @@
 package com.pxui.launcher.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,11 +24,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -40,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pxui.launcher.data.AppIconAssets
 import com.pxui.launcher.model.InstalledApp
+import com.pxui.launcher.model.LauncherIconShape
 import com.pxui.launcher.ui.theme.LocalPixel11aColors
 
 private val Pixel11aSquircleDropShape = RoundedCornerShape(
@@ -49,9 +56,115 @@ private val Pixel11aSquircleDropShape = RoundedCornerShape(
     bottomEnd = 18.dp,
 )
 
+private val PixelRoundedSquareShape = RoundedCornerShape(16.dp)
+private val PixelPillOvalShape = RoundedCornerShape(percent = 40)
+
+/** Maps user-selected [LauncherIconShape] to its Compose [Shape]. */
+fun launcherIconShapeToComposeShape(shape: LauncherIconShape): Shape = when (shape) {
+    LauncherIconShape.SQUIRCLE_DROP -> Pixel11aSquircleDropShape
+    LauncherIconShape.CIRCLE -> CircleShape
+    LauncherIconShape.ROUNDED_SQUARE -> PixelRoundedSquareShape
+    LauncherIconShape.PILL_OVAL -> PixelPillOvalShape
+}
+
 /**
- * Renders a Pixel-style circular or Pixel 11a squircle-drop app icon, supporting Material You
- * monochrome themed-icon rendering and optional drop-shadowed workspace labels.
+ * Custom PXUI Pixel Expressive emblem matching the adaptive launcher icon: warm espresso backing,
+ * cream squircle frame, four Pixel color tiles, and a crisp 4-point AI sparkle.
+ */
+@Composable
+fun PxuiLogoMark(
+    modifier: Modifier = Modifier,
+    showContainer: Boolean = true,
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (showContainer) {
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF29201C), Color(0xFF141110)),
+                    start = Offset.Zero,
+                    end = Offset(w, h),
+                ),
+                cornerRadius = CornerRadius(w * 0.28f, h * 0.28f),
+            )
+        }
+        val frameInset = w * 0.14f
+        val frameSize = w - frameInset * 2f
+        drawRoundRect(
+            color = Color(0xFFFFF8F5),
+            topLeft = Offset(frameInset, frameInset),
+            size = Size(frameSize, frameSize),
+            cornerRadius = CornerRadius(frameSize * 0.30f, frameSize * 0.30f),
+        )
+        val pad = frameInset + frameSize * 0.14f
+        val gap = frameSize * 0.08f
+        val tile = (frameSize - frameSize * 0.28f - gap) / 2f
+        val r = tile * 0.34f
+        // Top-left: Pixel Blue
+        drawRoundRect(
+            color = Color(0xFF4285F4),
+            topLeft = Offset(pad, pad),
+            size = Size(tile, tile),
+            cornerRadius = CornerRadius(r, r),
+        )
+        // Top-right: Pixel Coral Red
+        drawRoundRect(
+            color = Color(0xFFEA4335),
+            topLeft = Offset(pad + tile + gap, pad),
+            size = Size(tile, tile),
+            cornerRadius = CornerRadius(r, r),
+        )
+        // Bottom-left: Pixel Sage Green
+        drawRoundRect(
+            color = Color(0xFF34A853),
+            topLeft = Offset(pad, pad + tile + gap),
+            size = Size(tile, tile),
+            cornerRadius = CornerRadius(r, r),
+        )
+        // Bottom-right: Pixel Warm Amber
+        drawRoundRect(
+            color = Color(0xFFFBBC04),
+            topLeft = Offset(pad + tile + gap, pad + tile + gap),
+            size = Size(tile, tile),
+            cornerRadius = CornerRadius(r, r),
+        )
+
+        // Center 4-point sparkle cutout + espresso star
+        val cx = w / 2f
+        val cy = h / 2f
+        val outerR = frameSize * 0.19f
+        val innerR = frameSize * 0.06f
+        val halo = Path().apply {
+            moveTo(cx, cy - outerR * 1.24f)
+            lineTo(cx + innerR * 1.35f, cy - innerR * 1.35f)
+            lineTo(cx + outerR * 1.24f, cy)
+            lineTo(cx + innerR * 1.35f, cy + innerR * 1.35f)
+            lineTo(cx, cy + outerR * 1.24f)
+            lineTo(cx - innerR * 1.35f, cy + innerR * 1.35f)
+            lineTo(cx - outerR * 1.24f, cy)
+            lineTo(cx - innerR * 1.35f, cy - innerR * 1.35f)
+            close()
+        }
+        drawPath(halo, color = Color(0xFFFFF8F5))
+        val star = Path().apply {
+            moveTo(cx, cy - outerR)
+            lineTo(cx + innerR, cy - innerR)
+            lineTo(cx + outerR, cy)
+            lineTo(cx + innerR, cy + innerR)
+            lineTo(cx, cy + outerR)
+            lineTo(cx - innerR, cy + innerR)
+            lineTo(cx - outerR, cy)
+            lineTo(cx - innerR, cy - innerR)
+            close()
+        }
+        drawPath(star, color = Color(0xFF2D221E))
+    }
+}
+
+/**
+ * Renders a Pixel-style themed or full-color app icon supporting customizable icon shapes and
+ * optional drop-shadowed workspace labels.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -62,6 +175,7 @@ fun PixelAppTile(
     showLabel: Boolean = true,
     onWallpaper: Boolean = true,
     useSquirclePlate: Boolean = false,
+    iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
     iconSize: Dp = 54.dp,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -89,6 +203,7 @@ fun PixelAppTile(
             iconAssets = iconAssets,
             themed = themed,
             useSquirclePlate = useSquirclePlate,
+            iconShape = iconShape,
             size = iconSize,
         )
 
@@ -130,13 +245,14 @@ fun PixelIconDisc(
     themed: Boolean,
     size: Dp,
     useSquirclePlate: Boolean = false,
+    iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPixel11aColors.current
     val monochromeFilter = remember {
         ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
     }
-    val plateShape = if (useSquirclePlate) Pixel11aSquircleDropShape else CircleShape
+    val plateShape = launcherIconShapeToComposeShape(iconShape)
     val plateColor = when {
         themed && useSquirclePlate -> palette.dockPlate
         themed -> MaterialTheme.colorScheme.primaryContainer

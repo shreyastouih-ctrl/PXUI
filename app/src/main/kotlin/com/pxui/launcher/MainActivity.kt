@@ -29,6 +29,8 @@ class MainActivity : ComponentActivity() {
             PXUITheme(
                 dynamicColor = true,
                 useWarmExpressivePalette = state.layoutState.prefs.useWarmExpressivePalette,
+                palettePreset = state.layoutState.prefs.palettePreset,
+                cardOpacity = state.layoutState.prefs.cardOpacity,
             ) {
                 PixelLauncherRoot(viewModel = viewModel)
             }

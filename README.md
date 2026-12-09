@@ -5,7 +5,7 @@ PXUI is a native **Kotlin + Jetpack Compose** Android home-screen replacement (`
 ## Download & Install
 
 1. Open the **[Releases](https://github.com/shreyastouih-ctrl/PXUI/releases)** page on GitHub.
-2. Download **`PXUI-v1.1.apk`** from the latest release assets.
+2. Download **`PXUI-v1.2.apk`** from the latest release assets.
 3. Open the downloaded `.apk` file on your Android phone and allow **Install unknown apps** when prompted.
 4. Launch **PXUI Launcher**, then tap **Set** on the **Turn on Pixel Home** banner (or go to **Settings → Apps → Default apps → Home app → PXUI Launcher**).
 
@@ -13,13 +13,13 @@ PXUI is a native **Kotlin + Jetpack Compose** Android home-screen replacement (`
 
 ## Features
 
+- **Custom Pixel-Inspired Adaptive Logo:** Custom geometric Pixel emblem adaptive icon (`ic_launcher_foreground`, `ic_launcher_background`, Android 13+ `ic_launcher_monochrome`) and matching in-app mark.
+- **Customize Pixel Home Studio:** Live miniature preview studio accessible directly from the **Customize** tile or empty-space long press — change **Color Palette** (`Pixel 11a`, `Dynamic`, `Slate`, `Sage`, `Lavender`), **Icon Shape** (`Drop`, `Circle`, `Squircle`, `Pill`), **Card Style** (`Solid`, `Frosted`, `Glass`), widget visibility (`Weather & Clock`, `Search Bar`, `Ask Gemini`, `Dock`), **Weather Location Label**, **24-hour Clock**, and **App Drawer Columns** (`4x` / `5x`).
 - **Pixel 11a Expressive Dashboard:** Warm Material 3 Expressive card layout pairing a live Weather/Status card with a stacked 2-line Pill Clock (`EEE, MMM d`, live clock, alarm/charging footer).
-- **Search & Quick Actions Bar:** Rounded search pill with voice trigger paired with a 4-tile quick-actions bar (`Apps`, `Messages`, `Browser`, `Settings`).
-- **Squircle Folders & Ask Gemini Card:** Left 2×2 rounded-square monochrome folders with tonal popup & inline rename beside a gold `Ask Gemini` highlight pill and 2×3 quick-capture grid (`Camera`, `Gallery`, `File`, `Video`, `Search`, `Clock`).
-- **5-Slot Squircle Dock:** Monochrome themed app icons inside warm squircle-drop plates above the gesture bar, plus a multi-page workspace (`HorizontalPager`) for additional pinned apps.
-- **Swipe-Up App Drawer:** Spring-animated drawer with a 5-app Suggested row, instant case-insensitive search (Enter/IME Search launches the top match), and an alphabetical A–Z grid with a touch-draggable right-edge letter scrubber.
+- **Search & Quick Actions Bar:** Rounded search pill with voice trigger paired with a 4-tile quick-actions bar (`Apps`, `Messages`, `Browser`, `Customize`).
+- **Squircle Folders & Inline App Picker:** Left 2×2 customizable folders with tonal popup, inline rename, and an **Edit** mode checklist to add or remove any installed app directly, beside an `Ask Gemini` highlight pill and 2×3 quick-capture grid (`Camera`, `Gallery`, `File`, `Video`, `Search`, `Clock`).
+- **5-Slot Dock & Swipe-Up App Drawer:** Multi-shape monochrome or colorful themed app icons in the bottom dock plus a spring-animated A–Z drawer with Suggested row, instant search, and draggable letter scrubber.
 - **Long-Press App Actions:** Contextual popup with Pin/Remove from Home, Dock pinning, Folder grouping, App Info, Uninstall, and dynamic `LauncherApps` shortcuts when set as the active Home app.
-- **Material You & Warm Expressive Toggle:** Switch seamlessly between the warm cream/peach Pixel 11a palette and wallpaper-derived Material You dynamic colors in **Home settings**.
 - **Private & On-Device:** Zero `INTERNET` permission, zero analytics, and local JSON layout persistence.
 
 ## Build from Source

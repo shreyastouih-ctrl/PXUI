@@ -63,6 +63,7 @@ import com.pxui.launcher.data.AppSearchEngine
 import com.pxui.launcher.data.DrawerSection
 import com.pxui.launcher.model.AppKey
 import com.pxui.launcher.model.InstalledApp
+import com.pxui.launcher.model.LauncherIconShape
 import kotlinx.coroutines.launch
 
 /**
@@ -78,6 +79,8 @@ fun AppDrawerSheet(
     filteredApps: List<InstalledApp>,
     iconCache: Map<AppKey, AppIconAssets>,
     themedIcons: Boolean,
+    columns: Int = 5,
+    iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
     onQueryChange: (String) -> Unit,
     onImeSearch: () -> Unit,
     onAppClick: (InstalledApp) -> Unit,
@@ -85,6 +88,7 @@ fun AppDrawerSheet(
     onCloseClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val columnCount = columns.coerceIn(4, 5)
     val gridState = rememberLazyGridState()
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
@@ -191,7 +195,7 @@ fun AppDrawerSheet(
             Box(modifier = Modifier.weight(1f)) {
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Fixed(5),
+                    columns = GridCells.Fixed(columnCount),
                     contentPadding = PaddingValues(
                         start = 14.dp,
                         end = if (isSearching) 14.dp else 32.dp,
@@ -204,7 +208,7 @@ fun AppDrawerSheet(
                 ) {
                     if (isSearching) {
                         if (filteredApps.isEmpty()) {
-                            item(span = { GridItemSpan(5) }) {
+                            item(span = { GridItemSpan(columnCount) }) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -226,6 +230,7 @@ fun AppDrawerSheet(
                                     themed = themedIcons,
                                     showLabel = true,
                                     onWallpaper = false,
+                                    iconShape = iconShape,
                                     iconSize = 50.dp,
                                     onClick = { onAppClick(app) },
                                     onLongClick = { onAppLongClick(app) },
@@ -234,7 +239,7 @@ fun AppDrawerSheet(
                         }
                     } else {
                         if (showSuggested) {
-                            item(span = { GridItemSpan(5) }) {
+                            item(span = { GridItemSpan(columnCount) }) {
                                 Surface(
                                     shape = RoundedCornerShape(28.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
@@ -253,7 +258,7 @@ fun AppDrawerSheet(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceEvenly,
                                         ) {
-                                            for (i in 0 until 5) {
+                                            for (i in 0 until columnCount) {
                                                 val app = suggestedApps.getOrNull(i)
                                                 Box(
                                                     modifier = Modifier.weight(1f),
@@ -266,6 +271,7 @@ fun AppDrawerSheet(
                                                             themed = themedIcons,
                                                             showLabel = true,
                                                             onWallpaper = false,
+                                                            iconShape = iconShape,
                                                             iconSize = 50.dp,
                                                             onClick = { onAppClick(app) },
                                                             onLongClick = { onAppLongClick(app) },
@@ -284,7 +290,7 @@ fun AppDrawerSheet(
                         sections.forEach { section ->
                             item(
                                 key = "header-${section.letter}",
-                                span = { GridItemSpan(5) },
+                                span = { GridItemSpan(columnCount) },
                             ) {
                                 Text(
                                     text = section.letter,
@@ -308,6 +314,7 @@ fun AppDrawerSheet(
                                     themed = themedIcons,
                                     showLabel = true,
                                     onWallpaper = false,
+                                    iconShape = iconShape,
                                     iconSize = 50.dp,
                                     onClick = { onAppClick(app) },
                                     onLongClick = { onAppLongClick(app) },

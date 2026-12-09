@@ -3,10 +3,10 @@ name: "PXUI Pixel Launcher"
 task: "Build an authentic Pixel Launcher Android app"
 slug: 20261206-143349_pxui-pixel-launcher
 project: PXUI
-phase: climbing
-progress: 30/31
+phase: complete
+progress: 37/37
 started: 2026-12-06T14:33:49+05:30
-updated: 2026-12-09T19:42:00+05:30
+updated: 2026-12-09T21:14:00+05:30
 principal_stated_goal: "This thing is about building. We are making an app, which is a UI that turns the phone into a pixel launcher."
 principal_stated_goal_source: prompt
 principal_stated_goal_signal: 2
@@ -135,6 +135,17 @@ Reach: Home screen → `Pixel11aDashboard` ; Home Settings → toggle "Pixel 11a
 - [x] ISC-27: Pixel 11a warm Material 3 Expressive palette (cream `#FFF8F5` surfaces, peach `#FBEAE3` inner tiles, warm gold `#FCE9A8` Gemini highlight) themes all home cards cleanly.
 - [x] ISC-28: Live emulator home screenshot matches Pixel 11a reference proportions, card radii, spacing, contrast without clipping or overlaps.
 
+### F7 · PixelLogoAndCustomizationStudio
+Why: Gives PXUI an unmistakable Pixel-branded adaptive logo plus an approachable, live-previewed customization studio anyone can tailor in seconds.
+Reach: Long-press Workspace → "Customize" ; Home Settings → `CustomizeStudio`
+
+- [x] ISC-29: Custom Pixel-inspired adaptive launcher logo (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `ic_launcher_monochrome.xml`) replaces the default Android bugdroid icon.
+- [x] ISC-30: `HomeSettingsScreen` displays a live miniature Pixel home preview reacting immediately to palette preset, icon shape, card opacity, widget visibility changes.
+- [x] ISC-31: Palette preset selector supports `PIXEL_11A_WARM`, `WALLPAPER_DYNAMIC`, `MIDNIGHT_SLATE`, `SAGE_MINT`, `LAVENDER_DUSK` persisted across restarts in `LauncherPrefs`.
+- [x] ISC-32: Icon shape picker applies `SQUIRCLE_DROP`, `CIRCLE`, `ROUNDED_SQUARE`, `PILL_OVAL` across dock slots, folder previews, workspace icons.
+- [x] ISC-33: User-friendly controls customize card opacity (`Solid`, `Frosted`, `Glass`), widget visibility (`Weather/Clock`, `Search Bar`, `Ask Gemini`), location label, 24h clock, drawer columns.
+- [x] ISC-34: `FolderPopupDialog` edit mode provides an inline app-checklist picker letting users add or remove apps from any folder directly.
+
 ## Test Strategy
 
 | isc | type | check | threshold | tool | anchors_to |
@@ -170,6 +181,12 @@ Reach: Home screen → `Pixel11aDashboard` ; Home Settings → toggle "Pixel 11a
 | ISC-26 | screenshot | Bottom 5-slot squircle themed dock sits cleanly above gesture bar | visual pass | `android screen` capture on `emulator-5554` | literal |
 | ISC-27 | screenshot | Warm cream peach and gold Material 3 Expressive surfaces render cleanly | visual pass | `android screen` capture on `emulator-5554` | derived: aesthetics |
 | ISC-28 | screenshot | Pixel 11a home screen matches reference layout proportions cleanly | visual pass | `android screen` capture vs reference image | derived: acceptance |
+| ISC-29 | bash | Adaptive launcher icon XMLs define custom Pixel vector mark without bugdroid | custom paths present | `rg -n "Pixel\|M65\.3" app/src/main/res/drawable/ic_launcher_foreground.xml` | literal |
+| ISC-30 | screenshot | Customize studio renders live miniature preview updating on preset change | visual pass | `android screen` capture on `emulator-5554` | literal |
+| ISC-31 | bash | Palette preset enum and JSON persistence round-trip all 5 presets | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*LauncherState*"` | literal |
+| ISC-32 | screenshot | Icon shape selector updates dock and folder plate geometry visually | visual pass | `android screen` capture on `emulator-5554` | literal |
+| ISC-33 | bash | Extended LauncherPrefs fields serialize cleanly with backwards-compatible defaults | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*LauncherState*"` | literal |
+| ISC-34 | bash | Folder app toggle state transitions add and collapse cleanly | exit 0 | `.\gradlew.bat testDebugUnitTest --tests "*FolderState*"` | literal |
 
 ## Harness
 
@@ -191,6 +208,7 @@ teardown: adb emu kill
 - 2026-12-06 14:34: Native Android (Kotlin + Jetpack Compose) chosen over Web/PWA or hybrid wrappers because only a native `CATEGORY_HOME` Android app can actually turn a phone into a Pixel Launcher.
 - 2026-12-06 14:39: Scope locked to Authentic Pixel Launcher (At a Glance, Search Pill + 5-slot Dock, Swipe-up A–Z Drawer + Suggested Apps, Folders, Long-press Shortcuts, Material You Dynamic & Themed Icons, Default-Launcher Onboarding) with full Windows Android toolchain setup (`android` CLI + JDK + Android SDK).
 - 2026-12-09 19:21: Visual direction updated per principal's reference image (`media_1796824240680_572f0c0e.jpg`) to Pixel 11a Material 3 Expressive dashboard layout: top Weather + stacked Pill Clock, middle Search + 4-tile quick bar, left 2×2 squircle folders + right Ask Gemini & 2×3 quick-capture card, bottom 5-icon squircle themed dock.
+- 2026-12-09 21:00: Added custom Pixel-inspired adaptive app logo (`ic_launcher_*`), live-preview Customize Studio (`LauncherPalettePreset`, `LauncherIconShape`, card opacity, widget visibility, location label, 24h clock, drawer columns), and inline folder app-checklist picker.
 
 ## Verification
 
@@ -199,6 +217,7 @@ teardown: adb emu kill
 - ISC-4, ISC-6: `AndroidManifest.xml` has zero `INTERNET` permissions and registers `MainActivity` with `android.intent.category.HOME` + `singleTask`.
 - ISC-5, ISC-7..22: Verified via JVM unit tests (`LauncherStateTest`, `AppSearchTest`, `AtAGlanceTest`, `DefaultLauncherTest`) and live Android 15 emulator (`pxui_pixel` / `emulator-5554`) captures (`01-home-clean.png`, `02-drawer-swipe.png`, `03-drawer-search.png`, `04-folder.png`, `05-app-menu.png`, `06-settings.png`, `07-themed-home.png`), followed by clean `adb emu kill`.
 - ISC-23..28: `AtAGlanceTest` unit tests (`formatClockHour`, `formatClockMinute`, `formatAmbientSummary`) passed, `.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon` passed (`BUILD SUCCESSFUL`), and live emulator captures (`09-pixel11a-drawer.png`, `10-pixel11a-folder.png`) confirmed Weather + Pill Clock, Search + 4-tile bar, 2×2 squircle folders, Ask Gemini + 2×3 capture grid, and 5-icon squircle dock matching the Pixel 11a reference.
+- ISC-29..34: `LauncherStateTest` (`customizationPrefs_roundTripAllPresetsShapesAndToggles`, `folderState_toggleAppAddsAndRemovesCleanly`) and full `.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon` passed (`BUILD SUCCESSFUL`), custom vector icon paths verified in `ic_launcher_foreground.xml` & Android System App Info screenshot (`v12_app_icon_info.png`), and live emulator captures (`v12_home_clean.png`, `v12_customize_fixed.png`, `v12_customize_sage_circle.png`, `v12_home_sage_circle.png`, `v12_drawer.png`) confirmed the live preview studio, palette/icon-shape switching, and custom Pixel logo.
 
 ## Articulation Log
 

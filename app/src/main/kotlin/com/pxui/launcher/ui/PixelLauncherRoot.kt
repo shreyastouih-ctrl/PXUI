@@ -139,6 +139,7 @@ fun PixelLauncherRoot(
         onFolderClick = { viewModel.openFolder(it.id) },
         onRenameFolder = { folderId, title -> viewModel.renameFolder(folderId, title) },
         onRemoveFromFolder = { folderId, appKey -> viewModel.removeAppFromFolder(folderId, appKey) },
+        onToggleFolderApp = { folderId, appKey -> viewModel.toggleAppInFolder(folderId, appKey) },
         onCloseFolder = { viewModel.closeFolder() },
         onDismissAppMenu = { viewModel.dismissAppMenu() },
         onShortcutClick = { viewModel.launchShortcut(it) },
@@ -167,18 +168,7 @@ fun PixelLauncherRoot(
         onResetLayout = { viewModel.resetHomeLayout() },
         onSetDefaultLauncher = requestDefaultLauncher,
         onDismissOnboarding = { viewModel.updatePrefs { it.copy(onboardingDismissed = true) } },
-        onToggleThemedIcons = { enabled ->
-            viewModel.updatePrefs { it.copy(themedIcons = enabled) }
-        },
-        onToggleWarmPalette = { enabled ->
-            viewModel.updatePrefs { it.copy(useWarmExpressivePalette = enabled) }
-        },
-        onToggleAtAGlance = { enabled ->
-            viewModel.updatePrefs { it.copy(showAtAGlance = enabled) }
-        },
-        onToggleAutoKeyboard = { enabled ->
-            viewModel.updatePrefs { it.copy(autoOpenKeyboardInDrawer = enabled) }
-        },
+        onUpdatePrefs = { transform -> viewModel.updatePrefs(transform) },
         onVoiceSearchClick = { viewModel.appsRepository.openVoiceSearch() },
         onWeatherClick = { viewModel.appsRepository.openWebSearch() },
         onClockClick = { viewModel.appsRepository.openClockOrAlarms() },
@@ -209,6 +199,7 @@ fun PixelLauncherContent(
     onFolderClick: (HomeSlotItem.FolderItem) -> Unit,
     onRenameFolder: (String, String) -> Unit,
     onRemoveFromFolder: (String, AppKey) -> Unit,
+    onToggleFolderApp: (String, AppKey) -> Unit,
     onCloseFolder: () -> Unit,
     onDismissAppMenu: () -> Unit,
     onShortcutClick: (com.pxui.launcher.model.AppShortcutItem) -> Unit,
@@ -228,10 +219,7 @@ fun PixelLauncherContent(
     onResetLayout: () -> Unit,
     onSetDefaultLauncher: () -> Unit,
     onDismissOnboarding: () -> Unit,
-    onToggleThemedIcons: (Boolean) -> Unit,
-    onToggleWarmPalette: (Boolean) -> Unit,
-    onToggleAtAGlance: (Boolean) -> Unit,
-    onToggleAutoKeyboard: (Boolean) -> Unit,
+    onUpdatePrefs: ((com.pxui.launcher.model.LauncherPrefs) -> com.pxui.launcher.model.LauncherPrefs) -> Unit,
     onVoiceSearchClick: () -> Unit,
     onWeatherClick: () -> Unit,
     onClockClick: () -> Unit,
@@ -379,11 +367,10 @@ fun PixelLauncherContent(
 
             HomeWorkspace(
                 snapshot = state.atAGlance,
-                showAtAGlance = state.layoutState.prefs.showAtAGlance,
+                prefs = state.layoutState.prefs,
                 homeItems = state.layoutState.homeItems,
                 appsByKey = state.appsByKey,
                 iconCache = iconCache,
-                themedIcons = state.layoutState.prefs.themedIcons,
                 onAppClick = onAppClick,
                 onAppLongClick = { app, pin ->
                     onAppLongClick(app, AppActionOrigin.HOME_PIN, pin.id, null)
@@ -397,7 +384,7 @@ fun PixelLauncherContent(
                 onOpenDrawerClick = { onOpenDrawer(false) },
                 onMessagesClick = onMessagesClick,
                 onBrowserClick = onBrowserClick,
-                onSettingsClick = onSystemSettingsClick,
+                onSettingsClick = onOpenSettings,
                 onGeminiClick = onGeminiClick,
                 onCameraClick = onCameraClick,
                 onGalleryClick = onGalleryClick,
@@ -408,16 +395,19 @@ fun PixelLauncherContent(
                     .weight(1f),
             )
 
-            Pixel11aDockRow(
-                dockPins = state.layoutState.dockPins,
-                appsByKey = state.appsByKey,
-                iconCache = iconCache,
-                themedIcons = state.layoutState.prefs.themedIcons,
-                onAppClick = onAppClick,
-                onAppLongClick = { app ->
-                    onAppLongClick(app, AppActionOrigin.DOCK_PIN, null, null)
-                },
-            )
+            if (state.layoutState.prefs.showDock) {
+                Pixel11aDockRow(
+                    dockPins = state.layoutState.dockPins,
+                    appsByKey = state.appsByKey,
+                    iconCache = iconCache,
+                    themedIcons = state.layoutState.prefs.themedIcons,
+                    iconShape = state.layoutState.prefs.iconShape,
+                    onAppClick = onAppClick,
+                    onAppLongClick = { app ->
+                        onAppLongClick(app, AppActionOrigin.DOCK_PIN, null, null)
+                    },
+                )
+            }
         }
 
         // Swipe-up App Drawer overlay
@@ -435,6 +425,8 @@ fun PixelLauncherContent(
                     filteredApps = state.filteredDrawerApps,
                     iconCache = iconCache,
                     themedIcons = state.layoutState.prefs.themedIcons,
+                    columns = state.layoutState.prefs.drawerColumns,
+                    iconShape = state.layoutState.prefs.iconShape,
                     onQueryChange = onSearchQueryChange,
                     onImeSearch = onSearchImeAction,
                     onAppClick = onAppClick,
@@ -451,15 +443,18 @@ fun PixelLauncherContent(
         if (openFolder != null) {
             FolderPopupDialog(
                 folder = openFolder,
+                allApps = state.installedApps,
                 appsByKey = state.appsByKey,
                 iconCache = iconCache,
                 themedIcons = state.layoutState.prefs.themedIcons,
+                iconShape = state.layoutState.prefs.iconShape,
                 onRename = { newTitle -> onRenameFolder(openFolder.id, newTitle) },
                 onAppClick = onAppClick,
                 onAppLongClick = { app ->
                     onAppLongClick(app, AppActionOrigin.FOLDER_ITEM, null, openFolder.id)
                 },
                 onRemoveApp = { appKey -> onRemoveFromFolder(openFolder.id, appKey) },
+                onToggleApp = { appKey -> onToggleFolderApp(openFolder.id, appKey) },
                 onDismiss = onCloseFolder,
             )
         }
@@ -514,7 +509,7 @@ fun PixelLauncherContent(
             )
         }
 
-        // Home settings screen
+        // Customize Pixel Home screen
         AnimatedVisibility(
             visible = state.showSettings,
             enter = fadeIn() + slideInVertically { it / 6 },
@@ -523,14 +518,11 @@ fun PixelLauncherContent(
             HomeSettingsScreen(
                 prefs = state.layoutState.prefs,
                 isDefaultLauncher = state.isDefaultLauncher,
-                onToggleThemedIcons = onToggleThemedIcons,
-                onToggleWarmPalette = onToggleWarmPalette,
-                onToggleAtAGlance = onToggleAtAGlance,
-                onToggleAutoKeyboard = onToggleAutoKeyboard,
-                onSetDefaultLauncher = onSetDefaultLauncher,
-                onOpenWallpaper = onWallpaperClick,
+                onBackClick = onCloseSettings,
+                onUpdatePrefs = onUpdatePrefs,
+                onOpenWallpaperPicker = onWallpaperClick,
+                onOpenDefaultLauncherSettings = onSetDefaultLauncher,
                 onResetLayout = onResetLayout,
-                onBack = onCloseSettings,
             )
         }
     }
@@ -647,6 +639,7 @@ private fun PreviewLauncherShell(state: LauncherUiState) {
         onFolderClick = {},
         onRenameFolder = { _, _ -> },
         onRemoveFromFolder = { _, _ -> },
+        onToggleFolderApp = { _, _ -> },
         onCloseFolder = {},
         onDismissAppMenu = {},
         onShortcutClick = {},
@@ -666,10 +659,7 @@ private fun PreviewLauncherShell(state: LauncherUiState) {
         onResetLayout = {},
         onSetDefaultLauncher = {},
         onDismissOnboarding = {},
-        onToggleThemedIcons = {},
-        onToggleWarmPalette = {},
-        onToggleAtAGlance = {},
-        onToggleAutoKeyboard = {},
+        onUpdatePrefs = {},
         onVoiceSearchClick = {},
         onWeatherClick = {},
         onClockClick = {},

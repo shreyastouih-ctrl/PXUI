@@ -256,6 +256,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun toggleAppInFolder(folderId: String, appKey: AppKey) {
+        mutateLayout { LauncherStateReducer.toggleAppInFolder(it, folderId, appKey) }
+        _uiState.update { state ->
+            val stillExists = state.layoutState.homeItems.any { it.id == folderId }
+            state.copy(openFolderId = if (stillExists) state.openFolderId else null)
+        }
+    }
+
     fun openWorkspaceMenu() {
         _uiState.update { it.copy(showWorkspaceMenu = true, activeAppMenu = null) }
     }
