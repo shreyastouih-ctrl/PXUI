@@ -173,4 +173,20 @@ class LauncherStateTest {
         assertEquals(SearchQuickAction.CAMERA, roundTripped.prefs.searchQuickAction)
         assertEquals(HomeLayoutStyle.PIXEL_11_PRO_GRID, roundTripped.prefs.homeLayoutStyle)
     }
+
+    @Test
+    fun homeGrid_nudgeSwapsNeighborsAndCreateNewFolderAddsSlot() {
+        val pinA = HomeSlotItem.AppPin("a", AppKey("com.a", "Main"), page = 0, row = 3, col = 0)
+        val pinB = HomeSlotItem.AppPin("b", AppKey("com.b", "Main"), page = 0, row = 3, col = 1)
+        val initial = LauncherLayoutState(homeItems = listOf(pinA, pinB), seeded = true)
+
+        val swapped = LauncherStateReducer.nudgeHomeItem(initial, "a", +1)
+        assertEquals(1, swapped.homeItems.first { it.id == "a" }.col)
+        assertEquals(0, swapped.homeItems.first { it.id == "b" }.col)
+
+        val withFolder = LauncherStateReducer.createNewFolder(swapped, AppKey("com.c", "Main"), "Work")
+        val folder = withFolder.homeItems.filterIsInstance<HomeSlotItem.FolderItem>().single()
+        assertEquals("Work", folder.title)
+        assertEquals(listOf(AppKey("com.c", "Main")), folder.appKeys)
+    }
 }

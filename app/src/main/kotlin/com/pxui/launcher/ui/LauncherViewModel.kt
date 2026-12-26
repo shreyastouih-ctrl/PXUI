@@ -9,10 +9,13 @@ import com.pxui.launcher.data.AppSearchEngine
 import com.pxui.launcher.data.AtAGlanceObserver
 import com.pxui.launcher.data.AtAGlanceSnapshot
 import com.pxui.launcher.data.DefaultLauncherHelper
+import com.pxui.launcher.data.DeviceStatusHelper
+import com.pxui.launcher.data.DeviceTelemetrySnapshot
 import com.pxui.launcher.data.DrawerSection
 import com.pxui.launcher.data.LauncherSettingsDataStore
 import com.pxui.launcher.data.LauncherStateReducer
 import com.pxui.launcher.data.LauncherStateStore
+import com.pxui.launcher.data.PxuiNotificationListener
 import com.pxui.launcher.data.ShortcutQueryResult
 import com.pxui.launcher.model.AppKey
 import com.pxui.launcher.model.AppShortcutItem
@@ -47,6 +50,10 @@ data class LauncherUiState(
     val installedApps: List<InstalledApp> = emptyList(),
     val layoutState: LauncherLayoutState = LauncherLayoutState(),
     val atAGlance: AtAGlanceSnapshot = AtAGlanceSnapshot(dateLine = "", statusLine = ""),
+    val telemetry: DeviceTelemetrySnapshot = DeviceTelemetrySnapshot(0f, 0f, 0f, 0f, "Welcome", false),
+    val badgeCounts: Map<String, Int> = emptyMap(),
+    val notificationAccessGranted: Boolean = false,
+    val flashlightOn: Boolean = false,
     val isDefaultLauncher: Boolean = true,
     val freeformSupported: Boolean = false,
     val isDrawerOpen: Boolean = false,
@@ -60,14 +67,20 @@ data class LauncherUiState(
     val appsByKey: Map<AppKey, InstalledApp>
         get() = installedApps.associateBy { it.key }
 
+    val visibleDrawerApps: List<InstalledApp>
+        get() = installedApps.filterNot { it.packageName in layoutState.prefs.hiddenPackages }
+
+    val hiddenApps: List<InstalledApp>
+        get() = installedApps.filter { it.packageName in layoutState.prefs.hiddenPackages }
+
     val filteredDrawerApps: List<InstalledApp>
-        get() = AppSearchEngine.filterAndRank(installedApps, drawerSearchQuery)
+        get() = AppSearchEngine.filterAndRank(visibleDrawerApps, drawerSearchQuery)
 
     val drawerSections: List<DrawerSection>
-        get() = AppSearchEngine.buildAlphabetSections(installedApps)
+        get() = AppSearchEngine.buildAlphabetSections(visibleDrawerApps)
 
     val suggestedApps: List<InstalledApp>
-        get() = AppSearchEngine.buildSuggestedApps(installedApps, layoutState.recentPackages)
+        get() = AppSearchEngine.buildSuggestedApps(visibleDrawerApps, layoutState.recentPackages)
 
     val activeFolder: HomeSlotItem.FolderItem?
         get() = layoutState.homeItems
@@ -89,6 +102,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _uiState = MutableStateFlow(
         LauncherUiState(
             layoutState = initialLayout,
+            telemetry = DeviceStatusHelper.readTelemetry(application),
+            notificationAccessGranted = PxuiNotificationListener.isNotificationAccessGranted(application),
             isDefaultLauncher = DefaultLauncherHelper.isDefaultLauncher(application),
             freeformSupported = appRepository.isFreeformSupported(),
         )
@@ -132,19 +147,59 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
         viewModelScope.launch {
             atAGlanceObserver.observe().collect { snapshot ->
-                _uiState.update { it.copy(atAGlance = snapshot) }
+                _uiState.update {
+                    it.copy(
+                        atAGlance = snapshot,
+                        telemetry = DeviceStatusHelper.readTelemetry(getApplication()),
+                    )
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            PxuiNotificationListener.badgeCounts.collect { counts ->
+                _uiState.update { it.copy(badgeCounts = counts) }
             }
         }
     }
 
     fun refreshDefaultLauncherStatus() {
-        val isDefault = DefaultLauncherHelper.isDefaultLauncher(getApplication())
+        val app = getApplication<Application>()
         _uiState.update {
             it.copy(
-                isDefaultLauncher = isDefault,
+                isDefaultLauncher = DefaultLauncherHelper.isDefaultLauncher(app),
+                notificationAccessGranted = PxuiNotificationListener.isNotificationAccessGranted(app),
+                telemetry = DeviceStatusHelper.readTelemetry(app),
                 freeformSupported = appRepository.isFreeformSupported(),
             )
         }
+    }
+
+    fun toggleFlashlight() {
+        val next = !_uiState.value.flashlightOn
+        if (DeviceStatusHelper.setTorchEnabled(getApplication(), next)) {
+            _uiState.update { it.copy(flashlightOn = next) }
+        }
+    }
+
+    fun updateQuickNote(text: String) {
+        updatePrefs { it.copy(quickNote = text.take(500)) }
+    }
+
+    fun toggleHiddenPackage(packageName: String) {
+        updatePrefs { prefs ->
+            val next = if (packageName in prefs.hiddenPackages) {
+                prefs.hiddenPackages - packageName
+            } else {
+                prefs.hiddenPackages + packageName
+            }
+            prefs.copy(hiddenPackages = next)
+        }
+        _uiState.update { it.copy(activeAppMenu = null) }
+    }
+
+    fun unhidePackage(packageName: String) {
+        updatePrefs { prefs -> prefs.copy(hiddenPackages = prefs.hiddenPackages - packageName) }
     }
 
     suspend fun loadIconAssets(appKey: AppKey): AppIconAssets? =
@@ -270,6 +325,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(activeAppMenu = null, isDrawerOpen = false) }
     }
 
+    fun moveHomeItem(itemId: String, delta: Int) {
+        mutateLayout { LauncherStateReducer.nudgeHomeItem(it, itemId, delta) }
+    }
+
     fun pinToDock(appKey: AppKey) {
         mutateLayout { LauncherStateReducer.pinToDock(it, appKey) }
         _uiState.update { it.copy(activeAppMenu = null) }
@@ -300,6 +359,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun addAppToFolder(folderId: String, appKey: AppKey) {
         mutateLayout { LauncherStateReducer.addAppToFolder(it, folderId, appKey) }
+        _uiState.update { it.copy(activeAppMenu = null, isDrawerOpen = false) }
+    }
+
+    fun createNewFolderWithApp(title: String, appKey: AppKey) {
+        mutateLayout { LauncherStateReducer.createNewFolder(it, appKey, title) }
         _uiState.update { it.copy(activeAppMenu = null, isDrawerOpen = false) }
     }
 

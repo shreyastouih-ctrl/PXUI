@@ -46,9 +46,9 @@ fun AtAGlanceHeader(
     modifier: Modifier = Modifier,
 ) {
     val shadow = Shadow(
-        color = Color.Black.copy(alpha = 0.45f),
-        offset = Offset(0f, 1.5f),
-        blurRadius = 6f,
+        color = Color.Black.copy(alpha = 0.68f),
+        offset = Offset(0f, 2f),
+        blurRadius = 10f,
     )
 
     Column(

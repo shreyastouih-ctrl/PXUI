@@ -146,6 +146,67 @@ enum class LauncherIconShape(val displayName: String) {
 }
 
 /**
+ * Action invoked when swiping down on empty home screen space.
+ */
+@Serializable
+enum class HomeSwipeDownAction(val displayName: String) {
+    NOTIFICATION_SHADE("Notifications"),
+    DRAWER_SEARCH("App Search"),
+    OFF("Off"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): HomeSwipeDownAction =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: NOTIFICATION_SHADE
+    }
+}
+
+/**
+ * Action invoked when double-tapping empty home screen space.
+ */
+@Serializable
+enum class HomeDoubleTapAction(val displayName: String) {
+    QUICK_SEARCH("Search"),
+    APP_DRAWER("App Drawer"),
+    CAMERA("Camera"),
+    FLASHLIGHT("Flashlight"),
+    OFF("Off"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): HomeDoubleTapAction =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: QUICK_SEARCH
+    }
+}
+
+/**
+ * Adaptive icon size scale for Home, Dock, and App Drawer.
+ */
+@Serializable
+enum class LauncherIconSize(val displayName: String, val homeDp: Int, val drawerDp: Int) {
+    COMPACT("Compact", homeDp = 46, drawerDp = 44),
+    STANDARD("Standard", homeDp = 52, drawerDp = 48),
+    LARGE("Large", homeDp = 58, drawerDp = 54),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): LauncherIconSize =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: STANDARD
+    }
+}
+
+/**
+ * Smart filter categories displayed in the App Drawer above the A-Z grid.
+ */
+enum class DrawerCategory(val displayName: String) {
+    ALL("All"),
+    RECENT("Recent"),
+    MEDIA("Media"),
+    TOOLS("Tools"),
+    SYSTEM("System"),
+}
+
+/**
  * User-configurable Pixel Launcher preferences persisted via Jetpack DataStore Preferences.
  */
 @Serializable
@@ -162,12 +223,19 @@ data class LauncherPrefs(
     val useWarmExpressivePalette: Boolean = false,
     val palettePreset: LauncherPalettePreset = LauncherPalettePreset.WALLPAPER_DYNAMIC,
     val iconShape: LauncherIconShape = LauncherIconShape.CIRCLE,
+    val iconSize: LauncherIconSize = LauncherIconSize.STANDARD,
     val cardOpacity: Float = 0.88f,
     val locationLabel: String = "Current Location",
     val clock24Hour: Boolean = false,
     val drawerColumns: Int = 5,
     val homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.PIXEL_11_PRO_GRID,
     val searchQuickAction: SearchQuickAction = SearchQuickAction.LENS,
+    val showTodayHub: Boolean = true,
+    val enableNotificationDots: Boolean = true,
+    val swipeDownAction: HomeSwipeDownAction = HomeSwipeDownAction.NOTIFICATION_SHADE,
+    val doubleTapAction: HomeDoubleTapAction = HomeDoubleTapAction.QUICK_SEARCH,
+    val hiddenPackages: Set<String> = emptySet(),
+    val quickNote: String = "",
 )
 
 /**

@@ -135,6 +135,9 @@ fun Pixel11aDockRow(
     iconCache: Map<AppKey, AppIconAssets>,
     themedIcons: Boolean,
     iconShape: LauncherIconShape = LauncherIconShape.CIRCLE,
+    iconSize: androidx.compose.ui.unit.Dp = 54.dp,
+    badgeCounts: Map<String, Int> = emptyMap(),
+    enableNotificationDots: Boolean = true,
     onAppClick: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp) -> Unit,
     modifier: Modifier = Modifier,
@@ -164,12 +167,13 @@ fun Pixel11aDockRow(
                         showLabel = false,
                         useSquirclePlate = true,
                         iconShape = iconShape,
-                        iconSize = 54.dp,
+                        iconSize = iconSize,
+                        badgeCount = if (enableNotificationDots) badgeCounts[app.packageName] ?: 0 else 0,
                         onClick = { onAppClick(app) },
                         onLongClick = { onAppLongClick(app) },
                     )
                 } else {
-                    Spacer(modifier = Modifier.size(54.dp))
+                    Spacer(modifier = Modifier.size(iconSize))
                 }
             }
         }

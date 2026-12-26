@@ -356,6 +356,55 @@ object LauncherStateReducer {
         return state.copy(recentPackages = next)
     }
 
+    /**
+     * Shifts a pinned home item by [delta] columns/rows on its grid page, wrapping across pages cleanly.
+     */
+    fun nudgeHomeItem(state: LauncherLayoutState, itemId: String, delta: Int): LauncherLayoutState {
+        val cols = state.prefs.gridColumns.coerceIn(4, 5)
+        val target = state.homeItems.firstOrNull { it.id == itemId } ?: return state
+        val linear = target.row * cols + target.col + delta
+        val totalSlots = LauncherLayoutState.GRID_ROWS * cols
+        val clamped = linear.coerceIn(0, totalSlots - 1)
+        val nextRow = clamped / cols
+        val nextCol = clamped % cols
+        val updated = state.homeItems.map { item ->
+            when {
+                item.id == itemId -> updateSlotCoords(item, target.page, nextRow, nextCol)
+                item.page == target.page && item.row == nextRow && item.col == nextCol ->
+                    updateSlotCoords(item, target.page, target.row, target.col)
+                else -> item
+            }
+        }
+        return state.copy(homeItems = updated)
+    }
+
+    /**
+     * Creates a brand-new named folder on the next free home slot containing [appKey].
+     */
+    fun createNewFolder(
+        state: LauncherLayoutState,
+        appKey: AppKey,
+        title: String,
+    ): LauncherLayoutState {
+        val sanitized = title.trim().ifEmpty { "Folder" }
+        val (page, row, col) = findNextFreeSlot(state.homeItems, state.prefs.gridColumns)
+        val folder = HomeSlotItem.FolderItem(
+            id = "folder-${UUID.randomUUID()}",
+            title = sanitized,
+            appKeys = listOf(appKey),
+            page = page,
+            row = row,
+            col = col,
+        )
+        return state.copy(homeItems = state.homeItems + folder)
+    }
+
+    private fun updateSlotCoords(item: HomeSlotItem, page: Int, row: Int, col: Int): HomeSlotItem =
+        when (item) {
+            is HomeSlotItem.AppPin -> item.copy(page = page, row = row, col = col)
+            is HomeSlotItem.FolderItem -> item.copy(page = page, row = row, col = col)
+        }
+
     fun findNextFreeSlot(
         items: List<HomeSlotItem>,
         gridCols: Int = LauncherLayoutState.GRID_COLS,

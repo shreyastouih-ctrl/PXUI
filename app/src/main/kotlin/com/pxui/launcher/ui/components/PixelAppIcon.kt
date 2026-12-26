@@ -4,7 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -38,10 +41,13 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +55,7 @@ import com.pxui.launcher.data.AppIconAssets
 import com.pxui.launcher.model.InstalledApp
 import com.pxui.launcher.model.LauncherIconShape
 import com.pxui.launcher.ui.theme.LocalPixel11aColors
+import com.pxui.launcher.ui.theme.pixelPressScale
 
 private val PixelSquircleShape = GenericShape { size, _ ->
     val w = size.width
@@ -194,16 +201,23 @@ fun PixelAppTile(
     useSquirclePlate: Boolean = false,
     iconShape: LauncherIconShape = LauncherIconShape.CIRCLE,
     iconSize: Dp = 54.dp,
+    badgeCount: Int = 0,
+    highlightRange: IntRange? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val primaryColor = MaterialTheme.colorScheme.primary
 
     Column(
         modifier = modifier
+            .pixelPressScale(interactionSource, pressedScale = 0.90f)
             .clip(MaterialTheme.shapes.medium)
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
                 onClick = onClick,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -214,20 +228,68 @@ fun PixelAppTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
-        PixelIconDisc(
-            label = app.label,
-            packageName = app.packageName,
-            iconAssets = iconAssets,
-            themed = themed,
-            useSquirclePlate = useSquirclePlate,
-            iconShape = iconShape,
-            size = iconSize,
-        )
+        Box(contentAlignment = Alignment.TopEnd) {
+            PixelIconDisc(
+                label = app.label,
+                packageName = app.packageName,
+                iconAssets = iconAssets,
+                themed = themed,
+                useSquirclePlate = useSquirclePlate,
+                iconShape = iconShape,
+                size = iconSize,
+            )
+
+            if (badgeCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = 2.dp, y = (-2).dp)
+                        .size(if (badgeCount > 9) 18.dp else 13.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .border(
+                            width = 1.5.dp,
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (badgeCount > 1) {
+                        Text(
+                            text = if (badgeCount > 9) "9+" else badgeCount.toString(),
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            lineHeight = 8.sp,
+                        )
+                    }
+                }
+            }
+        }
 
         if (showLabel) {
             Spacer(modifier = Modifier.height(5.dp))
+            val labelText = remember(app.label, highlightRange, primaryColor, onWallpaper) {
+                if (highlightRange == null || highlightRange.first < 0 || highlightRange.last >= app.label.length) {
+                    buildAnnotatedString { append(app.label) }
+                } else {
+                    buildAnnotatedString {
+                        append(app.label.substring(0, highlightRange.first))
+                        withStyle(
+                            SpanStyle(
+                                color = if (onWallpaper) Color.White else primaryColor,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        ) {
+                            append(app.label.substring(highlightRange.first, highlightRange.last + 1))
+                        }
+                        if (highlightRange.last + 1 < app.label.length) {
+                            append(app.label.substring(highlightRange.last + 1))
+                        }
+                    }
+                }
+            }
             Text(
-                text = app.label,
+                text = labelText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -275,7 +337,7 @@ fun PixelIconDisc(
         themed -> MaterialTheme.colorScheme.primaryContainer
         else -> Color.Transparent
     }
-    val glyphTint = if (useSquirclePlate) {
+    val glyphTint = if (themed && useSquirclePlate) {
         palette.dockIconTint
     } else {
         MaterialTheme.colorScheme.onPrimaryContainer

@@ -155,7 +155,17 @@ Reach: Home screen → `HomeScreen` + `DockedBottomSearchPill` ; Long-press app 
 - [x] ISC-37: `HomeScreen` renders At a Glance header + weather/status pill, default 5-column grid with circular blurred folders, hideable home labels (keeping labels visible inside folders and drawer), and `DockedBottomSearchPill` while keeping `Pixel11aDashboard` selectable.
 - [x] ISC-38: `AppDrawerSheet` renders rounded top corners, translucent backdrop blur (`RenderEffect` API 31+ with frosted fallback), 5-icon Suggested row with divider, fuzzy subsequence search (`AppSearchTest`), and `PixelMotion` spring physics (`dampingRatio = 0.8f, stiffness = 400f`).
 - [x] ISC-39: `AppContextMenu` splits long-press menu into two floating Material 3 cards (Shortcuts | Actions including App Info, Freeform / Pop-out, Pin/Unpin to Home, Uninstall).
-- [ ] ISC-40: Live device/emulator visual verification of v2.0 screens (pending USB reconnection of Moto G5 Plus `ZY223XNFXX` or emulator capture).
+- [x] ISC-40: Live emulator visual verification of v2.1 screens (`v21b-01-home.png`, `v21b-02-today-hub.png`, `v21b-03-drawer.png`, `v21b-04-context-menu.png`, `v21b-05-settings.png`) confirmed zero crashes, crisp `primaryContainer`/`onPrimaryContainer` dock icon contrast, real `RenderEffect` drawer blur, live Gmail `Compose` dynamic shortcut in split `AppContextMenu`, `-1 Today Hub` telemetry & quick note, and `LauncherSettingsScreen` live preview.
+
+### F9 · FlagshipV21Upgrades
+Why: Elevates PXUI with offline-first flagship Pixel capabilities — `-1` Today Hub, privacy-first notification dot badges, smart drawer categories with match highlighting, app hiding, home gestures, icon scaling, drag-free reordering, and full folder picker — while keeping zero `INTERNET` permission and Android 10+ (`minSdk = 29`) support.
+Reach: Swipe right → `TodayHubScreen` ; Drawer chips → `AppDrawerSheet` ; Context menu → `AppContextMenu` ; Settings → `LauncherSettingsScreen`
+
+- [x] ISC-41: `TodayHubScreen` provides offline greeting, Quick Resume, real `CameraManager` torch toggle, `StatFs`/`ActivityManager` telemetry bars, and DataStore-backed private Quick Note.
+- [x] ISC-42: `PxuiNotificationListener` tracks active notification package counts in memory only (zero text reading) and renders Material You badge dots across Home, Dock, Folders, Drawer, and Today Hub.
+- [x] ISC-43: `AppSearchEngine` supports smart category filtering (`All`/`Recent`/`Media`/`Tools`/`System`) and substring highlight ranges, with Web/Play Store quick-search pills (`AppSearchTest`).
+- [x] ISC-44: `AppContextMenu` adds drag-free Move Left/Right reordering, full folder picker / new folder creation, and Hide/Unhide from drawer persisted in DataStore (`LauncherStateTest`, `LauncherSettingsMapperTest`).
+- [x] ISC-45: `LauncherSettingsScreen` exposes Today Hub toggle, Icon Size (`Compact`/`Standard`/`Large`), Notification Dots + access shortcut, Swipe-down/Double-tap gestures, and Hidden Apps manager.
 
 ## Test Strategy
 

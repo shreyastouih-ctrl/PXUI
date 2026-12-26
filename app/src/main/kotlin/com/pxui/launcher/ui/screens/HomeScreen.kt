@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
@@ -31,16 +32,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pxui.launcher.data.AppIconAssets
 import com.pxui.launcher.data.AtAGlanceSnapshot
+import com.pxui.launcher.data.DeviceTelemetrySnapshot
 import com.pxui.launcher.model.AppKey
 import com.pxui.launcher.model.HomeSlotItem
 import com.pxui.launcher.model.InstalledApp
@@ -51,35 +55,51 @@ import com.pxui.launcher.ui.components.AtAGlanceHeader
 import com.pxui.launcher.ui.components.PixelAppTile
 import com.pxui.launcher.ui.components.PixelIconDisc
 import com.pxui.launcher.ui.theme.pixelPressScale
+import kotlin.math.abs
 
 /**
- * Pixel 11 Pro / Android 17 primary home screen:
+ * Pixel 11 Pro / Android 17 primary home screen with:
+ * - Optional swipe-right minus-one (-1) Today Hub
  * - Minimal top At a Glance header (day/date + weather/status pill)
  * - Customizable 5-column (or 4-column) app grid with pinned favorites & circular blurred folders
- * - Hideable home screen labels (labels stay visible inside folders and the app drawer)
+ * - Live notification dot badges, icon size scaling, double-tap gesture, and smooth page parallax
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     snapshot: AtAGlanceSnapshot,
+    telemetry: DeviceTelemetrySnapshot,
     prefs: LauncherPrefs,
     homeItems: List<HomeSlotItem>,
+    recentApps: List<InstalledApp>,
     appsByKey: Map<AppKey, InstalledApp>,
     iconCache: Map<AppKey, AppIconAssets>,
+    badgeCounts: Map<String, Int>,
+    flashlightOn: Boolean,
+    onQuickNoteChange: (String) -> Unit,
+    onToggleFlashlight: () -> Unit,
+    onOpenSettingsAction: (String) -> Unit,
     onAppClick: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp, HomeSlotItem.AppPin) -> Unit,
+    onRecentLongClick: (InstalledApp) -> Unit,
     onFolderClick: (HomeSlotItem.FolderItem) -> Unit,
     onEmptyLongPress: () -> Unit,
+    onEmptyDoubleTap: () -> Unit,
     onDateClick: () -> Unit,
     onStatusClick: () -> Unit,
+    onOpenLauncherSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val gridCols = prefs.gridColumns.coerceIn(4, 5)
-    val pageCount = remember(homeItems) {
+    val workspacePageCount = remember(homeItems) {
         ((homeItems.maxOfOrNull { it.page } ?: 0) + 1).coerceAtLeast(1)
     }
-    val pagerState = rememberPagerState(pageCount = { pageCount })
+    val hasHub = prefs.showTodayHub
+    val totalPages = workspacePageCount + if (hasHub) 1 else 0
+    val initialPage = if (hasHub) 1 else 0
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { totalPages })
     val haptic = LocalHapticFeedback.current
+    val resolvedIconSize = (prefs.iconSize.homeDp - if (gridCols == 5) 2 else 0).coerceAtLeast(42).dp
 
     Column(
         modifier = modifier
@@ -88,6 +108,7 @@ fun HomeScreen(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = {},
+                onDoubleClick = onEmptyDoubleTap,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onEmptyLongPress()
@@ -100,107 +121,151 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-        ) { page ->
-            val pageItems = remember(homeItems, page) {
-                homeItems
-                    .filter { it.page == page }
-                    .associateBy { it.row to it.col }
+        ) { pagerIndex ->
+            val pageOffset = ((pagerState.currentPage - pagerIndex) + pagerState.currentPageOffsetFraction)
+            val parallaxModifier = Modifier.graphicsLayer {
+                val clamped = abs(pageOffset).coerceIn(0f, 1f)
+                val scale = 1f - (clamped * 0.04f)
+                scaleX = scale
+                scaleY = scale
+                alpha = 1f - (clamped * 0.25f)
             }
-            val startRow = if (page == 0 && prefs.showAtAGlance) 1 else 0
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 12.dp),
-            ) {
-                if (page == 0 && prefs.showAtAGlance) {
-                    AtAGlanceHeader(
+            if (hasHub && pagerIndex == 0) {
+                Box(modifier = Modifier.fillMaxSize().then(parallaxModifier)) {
+                    TodayHubScreen(
                         snapshot = snapshot,
-                        locationLabel = prefs.locationLabel,
+                        telemetry = telemetry,
+                        clock24Hour = prefs.clock24Hour,
+                        recentApps = recentApps,
+                        iconCache = iconCache,
+                        badgeCounts = badgeCounts,
+                        enableNotificationDots = prefs.enableNotificationDots,
+                        themedIcons = prefs.themedIcons,
+                        iconShape = prefs.iconShape,
+                        flashlightOn = flashlightOn,
+                        quickNote = prefs.quickNote,
+                        onQuickNoteChange = onQuickNoteChange,
+                        onToggleFlashlight = onToggleFlashlight,
+                        onOpenSettingsAction = onOpenSettingsAction,
+                        onAppClick = onAppClick,
+                        onAppLongClick = onRecentLongClick,
                         onDateClick = onDateClick,
-                        onStatusClick = onStatusClick,
-                        modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
+                        onClockClick = onStatusClick,
+                        onOpenLauncherSettings = onOpenLauncherSettings,
                     )
                 }
-
-                // Pack Page 0 folders cleanly into bottom-friendly rows if they were seeded on rows 0..1.
-                val mappedItems = remember(pageItems, page, prefs.showAtAGlance, gridCols) {
-                    if (page == 0 && prefs.showAtAGlance) {
-                        val remapped = linkedMapOf<Pair<Int, Int>, HomeSlotItem>()
-                        homeItems.filter { it.page == 0 }.forEach { item ->
-                            val targetRow = if (item.row == 0) 3 else if (item.row == 1) 3 else item.row
-                            var r = targetRow.coerceIn(startRow, LauncherLayoutState.GRID_ROWS - 1)
-                            var c = item.col.coerceIn(0, gridCols - 1)
-                            while ((r to c) in remapped && r >= startRow) {
-                                c++
-                                if (c >= gridCols) {
-                                    c = 0
-                                    r--
-                                }
-                            }
-                            if ((r to c) !in remapped && r in startRow until LauncherLayoutState.GRID_ROWS) {
-                                remapped[r to c] = item
-                            }
-                        }
-                        remapped
-                    } else {
-                        pageItems
-                    }
+            } else {
+                val page = if (hasHub) pagerIndex - 1 else pagerIndex
+                val pageItems = remember(homeItems, page) {
+                    homeItems
+                        .filter { it.page == page }
+                        .associateBy { it.row to it.col }
                 }
+                val startRow = if (page == 0 && prefs.showAtAGlance) 1 else 0
 
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.SpaceEvenly,
+                        .fillMaxSize()
+                        .then(parallaxModifier)
+                        .padding(horizontal = 12.dp),
                 ) {
-                    for (row in startRow until LauncherLayoutState.GRID_ROWS) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            for (col in 0 until gridCols) {
-                                val slotItem = mappedItems[row to col]
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    when (slotItem) {
-                                        is HomeSlotItem.AppPin -> {
-                                            val app = appsByKey[slotItem.appKey]
-                                            if (app != null) {
-                                                PixelAppTile(
-                                                    app = app,
-                                                    iconAssets = iconCache[app.key],
+                    if (page == 0 && prefs.showAtAGlance) {
+                        AtAGlanceHeader(
+                            snapshot = snapshot,
+                            locationLabel = prefs.locationLabel,
+                            onDateClick = onDateClick,
+                            onStatusClick = onStatusClick,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
+                        )
+                    }
+
+                    val mappedItems = remember(pageItems, page, prefs.showAtAGlance, gridCols, homeItems) {
+                        if (page == 0 && prefs.showAtAGlance) {
+                            val remapped = linkedMapOf<Pair<Int, Int>, HomeSlotItem>()
+                            homeItems.filter { it.page == 0 }.forEach { item ->
+                                val targetRow = if (item.row == 0 || item.row == 1) 3 else item.row
+                                var r = targetRow.coerceIn(startRow, LauncherLayoutState.GRID_ROWS - 1)
+                                var c = item.col.coerceIn(0, gridCols - 1)
+                                while ((r to c) in remapped && r >= startRow) {
+                                    c++
+                                    if (c >= gridCols) {
+                                        c = 0
+                                        r--
+                                    }
+                                }
+                                if ((r to c) !in remapped && r in startRow until LauncherLayoutState.GRID_ROWS) {
+                                    remapped[r to c] = item
+                                }
+                            }
+                            remapped
+                        } else {
+                            pageItems
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        for (row in startRow until LauncherLayoutState.GRID_ROWS) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                for (col in 0 until gridCols) {
+                                    val slotItem = mappedItems[row to col]
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        when (slotItem) {
+                                            is HomeSlotItem.AppPin -> {
+                                                val app = appsByKey[slotItem.appKey]
+                                                if (app != null) {
+                                                    val badge = if (prefs.enableNotificationDots) {
+                                                        badgeCounts[app.packageName] ?: 0
+                                                    } else 0
+                                                    PixelAppTile(
+                                                        app = app,
+                                                        iconAssets = iconCache[app.key],
+                                                        themed = prefs.themedIcons,
+                                                        showLabel = prefs.showHomeLabels,
+                                                        onWallpaper = true,
+                                                        useSquirclePlate = prefs.themedIcons,
+                                                        iconShape = prefs.iconShape,
+                                                        iconSize = resolvedIconSize,
+                                                        badgeCount = badge,
+                                                        onClick = { onAppClick(app) },
+                                                        onLongClick = { onAppLongClick(app, slotItem) },
+                                                    )
+                                                }
+                                            }
+                                            is HomeSlotItem.FolderItem -> {
+                                                val folderBadge = if (prefs.enableNotificationDots) {
+                                                    slotItem.appKeys.sumOf { badgeCounts[it.packageName] ?: 0 }
+                                                } else 0
+                                                CircularBlurredFolderTile(
+                                                    folder = slotItem,
+                                                    appsByKey = appsByKey,
+                                                    iconCache = iconCache,
                                                     themed = prefs.themedIcons,
                                                     showLabel = prefs.showHomeLabels,
-                                                    onWallpaper = true,
-                                                    useSquirclePlate = prefs.themedIcons,
                                                     iconShape = prefs.iconShape,
-                                                    iconSize = if (gridCols == 5) 50.dp else 56.dp,
-                                                    onClick = { onAppClick(app) },
-                                                    onLongClick = { onAppLongClick(app, slotItem) },
+                                                    folderSize = resolvedIconSize,
+                                                    badgeCount = folderBadge,
+                                                    onClick = { onFolderClick(slotItem) },
                                                 )
                                             }
+                                            null -> Spacer(modifier = Modifier.size(resolvedIconSize))
                                         }
-                                        is HomeSlotItem.FolderItem -> {
-                                            CircularBlurredFolderTile(
-                                                folder = slotItem,
-                                                appsByKey = appsByKey,
-                                                iconCache = iconCache,
-                                                themed = prefs.themedIcons,
-                                                showLabel = prefs.showHomeLabels,
-                                                iconShape = prefs.iconShape,
-                                                folderSize = if (gridCols == 5) 50.dp else 56.dp,
-                                                onClick = { onFolderClick(slotItem) },
-                                            )
-                                        }
-                                        null -> Spacer(modifier = Modifier.size(50.dp))
                                     }
                                 }
                             }
@@ -210,20 +275,28 @@ fun HomeScreen(
             }
         }
 
-        if (pageCount > 1) {
+        if (totalPages > 1) {
             Row(
                 modifier = Modifier.padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                repeat(pageCount) { idx ->
+                repeat(totalPages) { idx ->
                     val selected = pagerState.currentPage == idx
+                    val isHubDot = hasHub && idx == 0
                     Box(
                         modifier = Modifier
-                            .size(if (selected) 7.dp else 5.dp)
+                            .size(
+                                width = if (selected) 14.dp else 5.dp,
+                                height = 5.dp,
+                            )
                             .clip(CircleShape)
                             .background(
-                                if (selected) Color.White else Color.White.copy(alpha = 0.42f),
+                                when {
+                                    selected -> Color.White
+                                    isHubDot -> MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                                    else -> Color.White.copy(alpha = 0.42f)
+                                },
                             ),
                     )
                 }
@@ -243,7 +316,8 @@ fun CircularBlurredFolderTile(
     themed: Boolean,
     showLabel: Boolean,
     iconShape: LauncherIconShape,
-    folderSize: androidx.compose.ui.unit.Dp = 52.dp,
+    folderSize: Dp = 52.dp,
+    badgeCount: Int = 0,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -265,51 +339,64 @@ fun CircularBlurredFolderTile(
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Surface(
-            modifier = Modifier
-                .size(folderSize)
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.36f),
-                            Color.White.copy(alpha = 0.12f),
-                        ),
-                    ),
-                    shape = CircleShape,
-                ),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f),
-            tonalElevation = 4.dp,
-        ) {
-            Column(
+        Box(contentAlignment = Alignment.TopEnd) {
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(7.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .size(folderSize)
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.36f),
+                                Color.White.copy(alpha = 0.12f),
+                            ),
+                        ),
+                        shape = CircleShape,
+                    ),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f),
+                tonalElevation = 4.dp,
             ) {
-                for (rowIdx in 0..1) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
-                    ) {
-                        for (colIdx in 0..1) {
-                            val app = previewApps.getOrNull(rowIdx * 2 + colIdx)
-                            if (app != null) {
-                                PixelIconDisc(
-                                    label = app.label,
-                                    packageName = app.packageName,
-                                    iconAssets = iconCache[app.key],
-                                    themed = themed,
-                                    iconShape = iconShape,
-                                    size = miniSize,
-                                )
-                            } else {
-                                Spacer(modifier = Modifier.size(miniSize))
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    for (rowIdx in 0..1) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                        ) {
+                            for (colIdx in 0..1) {
+                                val app = previewApps.getOrNull(rowIdx * 2 + colIdx)
+                                if (app != null) {
+                                    PixelIconDisc(
+                                        label = app.label,
+                                        packageName = app.packageName,
+                                        iconAssets = iconCache[app.key],
+                                        themed = themed,
+                                        iconShape = iconShape,
+                                        size = miniSize,
+                                    )
+                                } else {
+                                    Spacer(modifier = Modifier.size(miniSize))
+                                }
                             }
                         }
                     }
                 }
+            }
+
+            if (badgeCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = 1.dp, y = (-1).dp)
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                )
             }
         }
 

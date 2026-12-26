@@ -57,11 +57,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pxui.launcher.data.AppIconAssets
 import com.pxui.launcher.data.AtAGlanceSnapshot
 import com.pxui.launcher.data.DefaultLauncherHelper
+import com.pxui.launcher.data.DeviceStatusHelper
 import com.pxui.launcher.data.LauncherStateReducer
 import com.pxui.launcher.model.AppKey
 import com.pxui.launcher.model.AppShortcutItem
+import com.pxui.launcher.model.HomeDoubleTapAction
 import com.pxui.launcher.model.HomeLayoutStyle
 import com.pxui.launcher.model.HomeSlotItem
+import com.pxui.launcher.model.HomeSwipeDownAction
 import com.pxui.launcher.model.InstalledApp
 import com.pxui.launcher.model.LauncherPrefs
 import com.pxui.launcher.model.SearchQuickAction
@@ -82,7 +85,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Stateful root connecting LauncherViewModel, AppRepository intents, DataStore settings, and Compose UI.
+ * Stateful root connecting LauncherViewModel, AppRepository, Today Hub, Notification Badges,
+ * DataStore settings, gestures, and Compose UI.
  */
 @Composable
 fun PixelLauncherRoot(
@@ -145,6 +149,24 @@ fun PixelLauncherRoot(
         }
     }
 
+    val handleSwipeDown: () -> Unit = {
+        when (state.layoutState.prefs.swipeDownAction) {
+            HomeSwipeDownAction.NOTIFICATION_SHADE -> DeviceStatusHelper.expandNotificationShade(context)
+            HomeSwipeDownAction.DRAWER_SEARCH -> viewModel.openDrawer(focusSearch = true)
+            HomeSwipeDownAction.OFF -> Unit
+        }
+    }
+
+    val handleDoubleTap: () -> Unit = {
+        when (state.layoutState.prefs.doubleTapAction) {
+            HomeDoubleTapAction.QUICK_SEARCH -> viewModel.openDrawer(focusSearch = true)
+            HomeDoubleTapAction.APP_DRAWER -> viewModel.openDrawer(focusSearch = false)
+            HomeDoubleTapAction.CAMERA -> viewModel.appRepository.openCamera()
+            HomeDoubleTapAction.FLASHLIGHT -> viewModel.toggleFlashlight()
+            HomeDoubleTapAction.OFF -> Unit
+        }
+    }
+
     PixelLauncherContent(
         state = state,
         iconCache = iconCache,
@@ -152,6 +174,8 @@ fun PixelLauncherRoot(
         onCloseDrawer = { viewModel.closeDrawer() },
         onSearchQueryChange = { viewModel.updateSearchQuery(it) },
         onSearchImeAction = { viewModel.launchTopSearchResult() },
+        onWebSearchQuery = { DeviceStatusHelper.openWebSearchQuery(context, it) },
+        onPlayStoreQuery = { DeviceStatusHelper.openPlayStoreQuery(context, it) },
         onAppClick = { viewModel.launchApp(it) },
         onAppLongClick = { app, origin, homeItemId, folderId ->
             viewModel.openAppMenu(app, origin, homeItemId, folderId)
@@ -165,10 +189,14 @@ fun PixelLauncherRoot(
         onShortcutClick = { viewModel.launchShortcut(it) },
         onPinToHome = { viewModel.pinToHome(it) },
         onRemoveFromHome = { viewModel.removeFromHome(it) },
+        onMoveHomeItem = { id, delta -> viewModel.moveHomeItem(id, delta) },
         onPinToDock = { viewModel.pinToDock(it) },
         onUnpinFromDock = { viewModel.unpinFromDock(it) },
         onGroupWithPin = { pinId, key -> viewModel.groupWithHomeItem(pinId, key) },
         onAddToFolder = { folderId, key -> viewModel.addAppToFolder(folderId, key) },
+        onCreateNewFolder = { title, key -> viewModel.createNewFolderWithApp(title, key) },
+        onToggleHidden = { pkg -> viewModel.toggleHiddenPackage(pkg) },
+        onUnhideApp = { pkg -> viewModel.unhidePackage(pkg) },
         onAppInfo = {
             viewModel.appRepository.openAppInfo(it)
             viewModel.dismissAppMenu()
@@ -179,6 +207,8 @@ fun PixelLauncherRoot(
             viewModel.dismissAppMenu()
         },
         onEmptyWorkspaceLongPress = { viewModel.openWorkspaceMenu() },
+        onEmptyDoubleTap = handleDoubleTap,
+        onSwipeDownHome = handleSwipeDown,
         onDismissWorkspaceMenu = { viewModel.dismissWorkspaceMenu() },
         onWallpaperClick = {
             viewModel.appRepository.openWallpaperPicker()
@@ -186,6 +216,10 @@ fun PixelLauncherRoot(
         },
         onOpenSettings = { viewModel.openSettings() },
         onCloseSettings = { viewModel.closeSettings() },
+        onOpenNotificationAccessSettings = { DeviceStatusHelper.openNotificationAccessSettings(context) },
+        onOpenSettingsAction = { action -> DeviceStatusHelper.openSettingsAction(context, action) },
+        onToggleFlashlight = { viewModel.toggleFlashlight() },
+        onQuickNoteChange = { viewModel.updateQuickNote(it) },
         onResetLayout = { viewModel.resetHomeLayout() },
         onSetDefaultLauncher = requestDefaultLauncher,
         onDismissOnboarding = { viewModel.updatePrefs { it.copy(onboardingDismissed = true) } },
@@ -207,7 +241,7 @@ fun PixelLauncherRoot(
 
 /**
  * Pure Pixel Launcher UI surface supporting live gesture drawer physics, RenderEffect backdrop
- * blur, split context menus, folders, and settings overlays.
+ * blur, minus-one Today Hub, notification dots, split context menus, folders, and settings.
  */
 @Composable
 fun PixelLauncherContent(
@@ -217,6 +251,8 @@ fun PixelLauncherContent(
     onCloseDrawer: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onSearchImeAction: () -> Unit,
+    onWebSearchQuery: (String) -> Unit,
+    onPlayStoreQuery: (String) -> Unit,
     onAppClick: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp, AppActionOrigin, String?, String?) -> Unit,
     onFolderClick: (HomeSlotItem.FolderItem) -> Unit,
@@ -228,18 +264,28 @@ fun PixelLauncherContent(
     onShortcutClick: (AppShortcutItem) -> Unit,
     onPinToHome: (AppKey) -> Unit,
     onRemoveFromHome: (String) -> Unit,
+    onMoveHomeItem: (String, Int) -> Unit,
     onPinToDock: (AppKey) -> Unit,
     onUnpinFromDock: (AppKey) -> Unit,
     onGroupWithPin: (String, AppKey) -> Unit,
     onAddToFolder: (String, AppKey) -> Unit,
+    onCreateNewFolder: (String, AppKey) -> Unit,
+    onToggleHidden: (String) -> Unit,
+    onUnhideApp: (String) -> Unit,
     onAppInfo: (String) -> Unit,
     onFreeformLaunch: (InstalledApp) -> Unit,
     onUninstall: (String) -> Unit,
     onEmptyWorkspaceLongPress: () -> Unit,
+    onEmptyDoubleTap: () -> Unit,
+    onSwipeDownHome: () -> Unit,
     onDismissWorkspaceMenu: () -> Unit,
     onWallpaperClick: () -> Unit,
     onOpenSettings: () -> Unit,
     onCloseSettings: () -> Unit,
+    onOpenNotificationAccessSettings: () -> Unit,
+    onOpenSettingsAction: (String) -> Unit,
+    onToggleFlashlight: () -> Unit,
+    onQuickNoteChange: (String) -> Unit,
     onResetLayout: () -> Unit,
     onSetDefaultLauncher: () -> Unit,
     onDismissOnboarding: () -> Unit,
@@ -333,7 +379,7 @@ fun PixelLauncherContent(
                             .asComposeRenderEffect()
                     }
                 }
-                .pointerInput(heightPx, state.isDrawerOpen) {
+                .pointerInput(heightPx, state.isDrawerOpen, state.layoutState.prefs.swipeDownAction) {
                     if (!state.isDrawerOpen) {
                         val touchSlop = viewConfiguration.touchSlop
                         awaitEachGesture {
@@ -341,14 +387,15 @@ fun PixelLauncherContent(
                                 requireUnconsumed = false,
                                 pass = PointerEventPass.Initial,
                             )
-                            var trackingVertical = false
+                            var trackingUp = false
+                            var trackingDown = false
                             var totalDx = 0f
                             var totalDy = 0f
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) {
-                                    if (trackingVertical) {
+                                    if (trackingUp) {
                                         change.consume()
                                         if (totalDy < -(heightPx * 0.08f)) {
                                             onOpenDrawer(false)
@@ -360,20 +407,29 @@ fun PixelLauncherContent(
                                                 )
                                             }
                                         }
+                                    } else if (trackingDown && totalDy > heightPx * 0.09f) {
+                                        change.consume()
+                                        onSwipeDownHome()
                                     }
                                     break
                                 }
                                 val delta = change.positionChange()
                                 totalDx += delta.x
                                 totalDy += delta.y
-                                if (!trackingVertical) {
-                                    if (totalDy < -touchSlop && kotlin.math.abs(totalDy) > kotlin.math.abs(totalDx) * 1.15f) {
-                                        trackingVertical = true
+                                if (!trackingUp && !trackingDown) {
+                                    if (totalDy < -(touchSlop * 1.4f) && kotlin.math.abs(totalDy) > kotlin.math.abs(totalDx) * 1.35f) {
+                                        trackingUp = true
+                                    } else if (
+                                        state.layoutState.prefs.swipeDownAction != HomeSwipeDownAction.OFF &&
+                                        totalDy > (touchSlop * 2.5f) &&
+                                        kotlin.math.abs(totalDy) > kotlin.math.abs(totalDx) * 1.6f
+                                    ) {
+                                        trackingDown = true
                                     } else if (kotlin.math.abs(totalDx) > touchSlop && kotlin.math.abs(totalDx) > kotlin.math.abs(totalDy)) {
                                         break
                                     }
                                 }
-                                if (trackingVertical) {
+                                if (trackingUp) {
                                     change.consume()
                                     val next = (heightPx + totalDy).coerceIn(0f, heightPx)
                                     scope.launch { drawerOffset.snapTo(next) }
@@ -397,18 +453,30 @@ fun PixelLauncherContent(
                 HomeLayoutStyle.PIXEL_11_PRO_GRID -> {
                     HomeScreen(
                         snapshot = state.atAGlance,
+                        telemetry = state.telemetry,
                         prefs = state.layoutState.prefs,
                         homeItems = state.layoutState.homeItems,
+                        recentApps = state.suggestedApps,
                         appsByKey = state.appsByKey,
                         iconCache = iconCache,
+                        badgeCounts = state.badgeCounts,
+                        flashlightOn = state.flashlightOn,
+                        onQuickNoteChange = onQuickNoteChange,
+                        onToggleFlashlight = onToggleFlashlight,
+                        onOpenSettingsAction = onOpenSettingsAction,
                         onAppClick = onAppClick,
                         onAppLongClick = { app, pin ->
                             onAppLongClick(app, AppActionOrigin.HOME_PIN, pin.id, null)
                         },
+                        onRecentLongClick = { app ->
+                            onAppLongClick(app, AppActionOrigin.DRAWER, null, null)
+                        },
                         onFolderClick = onFolderClick,
                         onEmptyLongPress = onEmptyWorkspaceLongPress,
+                        onEmptyDoubleTap = onEmptyDoubleTap,
                         onDateClick = onDateClick,
                         onStatusClick = onClockClick,
+                        onOpenLauncherSettings = onOpenSettings,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
@@ -454,6 +522,9 @@ fun PixelLauncherContent(
                     iconCache = iconCache,
                     themedIcons = state.layoutState.prefs.themedIcons,
                     iconShape = state.layoutState.prefs.iconShape,
+                    iconSize = state.layoutState.prefs.iconSize.homeDp.dp,
+                    badgeCounts = state.badgeCounts,
+                    enableNotificationDots = state.layoutState.prefs.enableNotificationDots,
                     onAppClick = onAppClick,
                     onAppLongClick = { app ->
                         onAppLongClick(app, AppActionOrigin.DOCK_PIN, null, null)
@@ -484,12 +555,19 @@ fun PixelLauncherContent(
                     suggestedApps = state.suggestedApps,
                     sections = state.drawerSections,
                     filteredApps = state.filteredDrawerApps,
+                    allVisibleApps = state.visibleDrawerApps,
+                    recentPackages = state.layoutState.recentPackages,
                     iconCache = iconCache,
+                    badgeCounts = state.badgeCounts,
+                    enableNotificationDots = state.layoutState.prefs.enableNotificationDots,
                     themedIcons = state.layoutState.prefs.themedIcons,
                     columns = state.layoutState.prefs.gridColumns,
                     iconShape = state.layoutState.prefs.iconShape,
+                    iconSize = state.layoutState.prefs.iconSize,
                     onQueryChange = onSearchQueryChange,
                     onImeSearch = onSearchImeAction,
+                    onWebSearchQuery = onWebSearchQuery,
+                    onPlayStoreQuery = onPlayStoreQuery,
                     onAppClick = onAppClick,
                     onAppLongClick = { app ->
                         onAppLongClick(app, AppActionOrigin.DRAWER, null, null)
@@ -530,6 +608,7 @@ fun PixelLauncherContent(
                 }
             }
             val isPinnedInDock = state.layoutState.dockPins.any { it.appKey == activeTarget.app.key }
+            val isHidden = activeTarget.app.packageName in state.layoutState.prefs.hiddenPackages
             val otherPins = state.layoutState.homeItems
                 .filterIsInstance<HomeSlotItem.AppPin>()
                 .filter { it.appKey != activeTarget.app.key }
@@ -545,17 +624,21 @@ fun PixelLauncherContent(
                 iconShape = state.layoutState.prefs.iconShape,
                 isPinnedOnHome = isPinnedOnHome,
                 isPinnedInDock = isPinnedInDock,
+                isHidden = isHidden,
                 freeformSupported = state.freeformSupported,
                 otherHomePins = otherPins,
                 availableFolders = state.availableFolders,
                 onShortcutClick = onShortcutClick,
                 onPinToHome = { onPinToHome(activeTarget.app.key) },
                 onRemoveFromHome = { itemId -> onRemoveFromHome(itemId) },
+                onMoveHomeItem = onMoveHomeItem,
                 onRemoveFromFolder = { folderId -> onRemoveFromFolder(folderId, activeTarget.app.key) },
                 onPinToDock = { onPinToDock(activeTarget.app.key) },
                 onUnpinFromDock = { onUnpinFromDock(activeTarget.app.key) },
                 onGroupWithPin = { pinId -> onGroupWithPin(pinId, activeTarget.app.key) },
                 onAddToFolder = { folderId -> onAddToFolder(folderId, activeTarget.app.key) },
+                onCreateNewFolder = { title -> onCreateNewFolder(title, activeTarget.app.key) },
+                onToggleHidden = { onToggleHidden(activeTarget.app.packageName) },
                 onAppInfo = { onAppInfo(activeTarget.app.packageName) },
                 onFreeformLaunch = { onFreeformLaunch(activeTarget.app) },
                 onUninstall = { onUninstall(activeTarget.app.packageName) },
@@ -584,8 +667,12 @@ fun PixelLauncherContent(
             LauncherSettingsScreen(
                 prefs = state.layoutState.prefs,
                 isDefaultLauncher = state.isDefaultLauncher,
+                notificationAccessGranted = state.notificationAccessGranted,
+                hiddenApps = state.hiddenApps,
                 onBackClick = onCloseSettings,
                 onUpdatePrefs = onUpdatePrefs,
+                onUnhideApp = onUnhideApp,
+                onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
                 onOpenWallpaperPicker = onWallpaperClick,
                 onOpenDefaultLauncherSettings = onSetDefaultLauncher,
                 onResetLayout = onResetLayout,
@@ -633,6 +720,7 @@ private fun previewSampleState(
             rangeLabel = "Charging · 88%",
             isCharging = true,
         ),
+        badgeCounts = mapOf("com.google.android.apps.messaging" to 3, "com.google.android.gm" to 1),
         isDefaultLauncher = true,
         isDrawerOpen = drawerOpen,
         showSettings = showSettings,
@@ -682,6 +770,8 @@ private fun PreviewLauncherShell(state: LauncherUiState) {
         onCloseDrawer = {},
         onSearchQueryChange = {},
         onSearchImeAction = {},
+        onWebSearchQuery = {},
+        onPlayStoreQuery = {},
         onAppClick = {},
         onAppLongClick = { _, _, _, _ -> },
         onFolderClick = {},
@@ -693,18 +783,28 @@ private fun PreviewLauncherShell(state: LauncherUiState) {
         onShortcutClick = {},
         onPinToHome = {},
         onRemoveFromHome = {},
+        onMoveHomeItem = { _, _ -> },
         onPinToDock = {},
         onUnpinFromDock = {},
         onGroupWithPin = { _, _ -> },
         onAddToFolder = { _, _ -> },
+        onCreateNewFolder = { _, _ -> },
+        onToggleHidden = {},
+        onUnhideApp = {},
         onAppInfo = {},
         onFreeformLaunch = {},
         onUninstall = {},
         onEmptyWorkspaceLongPress = {},
+        onEmptyDoubleTap = {},
+        onSwipeDownHome = {},
         onDismissWorkspaceMenu = {},
         onWallpaperClick = {},
         onOpenSettings = {},
         onCloseSettings = {},
+        onOpenNotificationAccessSettings = {},
+        onOpenSettingsAction = {},
+        onToggleFlashlight = {},
+        onQuickNoteChange = {},
         onResetLayout = {},
         onSetDefaultLauncher = {},
         onDismissOnboarding = {},

@@ -26,15 +26,21 @@ import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwipeDown
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -62,8 +68,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pxui.launcher.model.HomeDoubleTapAction
 import com.pxui.launcher.model.HomeLayoutStyle
+import com.pxui.launcher.model.HomeSwipeDownAction
+import com.pxui.launcher.model.InstalledApp
 import com.pxui.launcher.model.LauncherIconShape
+import com.pxui.launcher.model.LauncherIconSize
 import com.pxui.launcher.model.LauncherPalettePreset
 import com.pxui.launcher.model.LauncherPrefs
 import com.pxui.launcher.model.SearchQuickAction
@@ -83,8 +93,12 @@ import com.pxui.launcher.ui.theme.resolveExpressivePalette
 fun LauncherSettingsScreen(
     prefs: LauncherPrefs,
     isDefaultLauncher: Boolean,
+    notificationAccessGranted: Boolean = false,
+    hiddenApps: List<InstalledApp> = emptyList(),
     onBackClick: () -> Unit,
     onUpdatePrefs: ((LauncherPrefs) -> LauncherPrefs) -> Unit,
+    onUnhideApp: (String) -> Unit = {},
+    onOpenNotificationAccessSettings: () -> Unit = {},
     onOpenWallpaperPicker: () -> Unit,
     onOpenDefaultLauncherSettings: () -> Unit,
     onResetLayout: () -> Unit,
@@ -238,6 +252,29 @@ fun LauncherSettingsScreen(
 
                 HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
 
+                Text(
+                    text = "Icon size",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LauncherIconSize.entries.forEach { sizeOption ->
+                        FilterChip(
+                            selected = prefs.iconSize == sizeOption,
+                            onClick = { onUpdatePrefs { it.copy(iconSize = sizeOption) } },
+                            label = { Text(sizeOption.displayName) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+
                 SettingsSwitchRow(
                     icon = Icons.Rounded.Palette,
                     title = "Themed icons",
@@ -277,6 +314,118 @@ fun LauncherSettingsScreen(
                     onSelectOpacity = { alpha -> onUpdatePrefs { it.copy(cardOpacity = alpha) } },
                 )
                 Spacer(modifier = Modifier.height(6.dp))
+            }
+
+            StudioSection(title = "Gestures & Badges") {
+                SettingsSwitchRow(
+                    icon = Icons.Rounded.Dashboard,
+                    title = "Today Hub (-1 page)",
+                    subtitle = "Swipe right for Quick Resume, Torch, Telemetry & Quick Note",
+                    checked = prefs.showTodayHub,
+                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(showTodayHub = checked) } },
+                )
+                HorizontalDivider()
+                SettingsSwitchRow(
+                    icon = Icons.Rounded.NotificationsActive,
+                    title = "Notification dots",
+                    subtitle = if (notificationAccessGranted) {
+                        "Showing live active notification badges on icons"
+                    } else {
+                        "Enable Notification Access to show live badges"
+                    },
+                    checked = prefs.enableNotificationDots,
+                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(enableNotificationDots = checked) } },
+                )
+                if (prefs.enableNotificationDots && !notificationAccessGranted) {
+                    ListItem(
+                        headlineContent = { Text("Grant Notification Access") },
+                        supportingContent = { Text("Counts only — never reads message text") },
+                        trailingContent = {
+                            Text(
+                                text = "Open",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        },
+                        modifier = Modifier.clickable(onClick = onOpenNotificationAccessSettings),
+                    )
+                }
+                HorizontalDivider()
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.SwipeDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text("Swipe down on Home", style = MaterialTheme.typography.bodyLarge)
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HomeSwipeDownAction.entries.forEach { action ->
+                            FilterChip(
+                                selected = prefs.swipeDownAction == action,
+                                onClick = { onUpdatePrefs { it.copy(swipeDownAction = action) } },
+                                label = { Text(action.displayName) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider()
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.TouchApp,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text("Double-tap empty space", style = MaterialTheme.typography.bodyLarge)
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HomeDoubleTapAction.entries.forEach { action ->
+                            FilterChip(
+                                selected = prefs.doubleTapAction == action,
+                                onClick = { onUpdatePrefs { it.copy(doubleTapAction = action) } },
+                                label = { Text(action.displayName) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            StudioSection(title = "Hidden Apps") {
+                if (hiddenApps.isEmpty()) {
+                    ListItem(
+                        headlineContent = { Text("No hidden apps") },
+                        supportingContent = { Text("Long-press any app → Hide from drawer") },
+                        leadingContent = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null) },
+                    )
+                } else {
+                    hiddenApps.forEachIndexed { idx, app ->
+                        if (idx > 0) HorizontalDivider()
+                        ListItem(
+                            headlineContent = { Text(app.label) },
+                            supportingContent = { Text(app.packageName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingContent = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null) },
+                            trailingContent = {
+                                IconButton(onClick = { onUnhideApp(app.packageName) }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Visibility,
+                                        contentDescription = "Unhide ${app.label}",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
             }
 
             StudioSection(title = "Widgets & App Drawer") {
@@ -424,7 +573,7 @@ private fun BrandHeaderCard(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 )
                 Text(
-                    text = "Pixel 11 Pro · v2.0",
+                    text = "Pixel 11 Pro · v2.1",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

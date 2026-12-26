@@ -245,7 +245,7 @@ fun PXUITheme(
         inkPrimary = colorScheme.onSurface,
         inkSecondary = colorScheme.onSurfaceVariant,
         clockDigits = colorScheme.primary,
-        dockPlate = colorScheme.surfaceContainerLowest,
+        dockPlate = colorScheme.primaryContainer,
         dockIconTint = colorScheme.onPrimaryContainer,
         folderChipBackground = colorScheme.primaryContainer.copy(alpha = 0.72f),
         previewAccent = colorScheme.primary,

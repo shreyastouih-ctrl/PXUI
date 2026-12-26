@@ -1,5 +1,6 @@
 package com.pxui.launcher.data
 
+import com.pxui.launcher.model.DrawerCategory
 import com.pxui.launcher.model.InstalledApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -56,5 +57,20 @@ class AppSearchTest {
 
         val camResults = AppSearchEngine.filterAndRank(fuzzyApps, "cmra")
         assertEquals(listOf("Camera"), camResults.map { it.label })
+    }
+
+    @Test
+    fun appSearch_categoryFilteringAndHighlightRange() {
+        val mixed = listOf(
+            InstalledApp("com.google.android.youtube", "Main", "YouTube", isSystemApp = false),
+            InstalledApp("com.android.settings", "Main", "Settings", isSystemApp = true),
+            InstalledApp("com.google.android.calendar", "Main", "Calendar", isSystemApp = false),
+        )
+        assertEquals(listOf("YouTube"), AppSearchEngine.filterByCategory(mixed, DrawerCategory.MEDIA, emptyList()).map { it.label })
+        assertEquals(listOf("Settings"), AppSearchEngine.filterByCategory(mixed, DrawerCategory.SYSTEM, emptyList()).map { it.label })
+        assertEquals(listOf("Calendar"), AppSearchEngine.filterByCategory(mixed, DrawerCategory.TOOLS, emptyList()).map { it.label })
+        assertEquals(listOf("Calendar", "YouTube"), AppSearchEngine.filterByCategory(mixed, DrawerCategory.RECENT, listOf("com.google.android.calendar", "com.google.android.youtube")).map { it.label })
+        assertEquals(3..5, AppSearchEngine.findHighlightRange("YouTube", "tub"))
+        assertEquals(null, AppSearchEngine.findHighlightRange("YouTube", "xyz"))
     }
 }

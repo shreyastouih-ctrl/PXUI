@@ -1,5 +1,6 @@
 package com.pxui.launcher.data
 
+import com.pxui.launcher.model.DrawerCategory
 import com.pxui.launcher.model.InstalledApp
 import java.util.Locale
 
@@ -9,9 +10,52 @@ data class DrawerSection(
 )
 
 /**
- * Pure JVM search ranking and A-Z section indexing for the Pixel App Drawer.
+ * Pure JVM search ranking, smart categorization, and A-Z section indexing for the Pixel App Drawer.
  */
 object AppSearchEngine {
+    private val mediaTokens = listOf(
+        "youtube", "music", "spotify", "netflix", "video", "gallery", "photos",
+        "camera", "vlc", "podcast", "radio", "media", "sound", "audio", "recorder",
+    )
+    private val toolTokens = listOf(
+        "clock", "alarm", "calc", "calendar", "files", "documents", "notes", "keep",
+        "drive", "maps", "translate", "weather", "scanner", "terminal", "browser",
+        "chrome", "firefox", "contacts", "phone", "dialer", "messages", "sms", "mail", "gmail",
+    )
+
+    fun filterByCategory(
+        apps: List<InstalledApp>,
+        category: DrawerCategory,
+        recentPackages: List<String>,
+    ): List<InstalledApp> {
+        return when (category) {
+            DrawerCategory.ALL -> apps
+            DrawerCategory.RECENT -> {
+                val order = recentPackages.withIndex().associate { it.value to it.index }
+                apps.filter { it.packageName in order }
+                    .sortedBy { order[it.packageName] ?: Int.MAX_VALUE }
+            }
+            DrawerCategory.MEDIA -> apps.filter { app ->
+                val text = "${app.label} ${app.packageName}".lowercase(Locale.ROOT)
+                mediaTokens.any { it in text }
+            }
+            DrawerCategory.TOOLS -> apps.filter { app ->
+                val text = "${app.label} ${app.packageName}".lowercase(Locale.ROOT)
+                toolTokens.any { it in text }
+            }
+            DrawerCategory.SYSTEM -> apps.filter { it.isSystemApp }
+        }
+    }
+
+    /**
+     * Finds the first case-insensitive substring match range inside [label] for UI highlighting.
+     */
+    fun findHighlightRange(label: String, query: String): IntRange? {
+        val q = query.trim()
+        if (q.isEmpty()) return null
+        val idx = label.indexOf(q, ignoreCase = true)
+        return if (idx >= 0) idx until (idx + q.length) else null
+    }
     /**
      * Ranks installed apps matching [query] with exact matches first, prefix matches second,
      * word-starts third, label substrings fourth, fuzzy subsequences fifth, and package-name
