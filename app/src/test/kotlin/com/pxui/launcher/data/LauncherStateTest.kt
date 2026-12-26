@@ -1,12 +1,14 @@
 package com.pxui.launcher.data
 
 import com.pxui.launcher.model.AppKey
+import com.pxui.launcher.model.HomeLayoutStyle
 import com.pxui.launcher.model.HomeSlotItem
 import com.pxui.launcher.model.InstalledApp
 import com.pxui.launcher.model.LauncherIconShape
 import com.pxui.launcher.model.LauncherLayoutState
 import com.pxui.launcher.model.LauncherPalettePreset
 import com.pxui.launcher.model.LauncherPrefs
+import com.pxui.launcher.model.SearchQuickAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -143,5 +145,32 @@ class LauncherStateTest {
         val collapsedState = LauncherStateReducer.toggleAppInFolder(removedC, "folder-test", keyB)
         val collapsedPin = collapsedState.homeItems.single() as HomeSlotItem.AppPin
         assertEquals(keyA, collapsedPin.appKey)
+    }
+
+    @Test
+    fun gridColumns_reflowFiveToFourPreservesAllItems() {
+        val fiveColItems = (0 until 5).map { col ->
+            HomeSlotItem.AppPin(
+                id = "p0-$col",
+                appKey = AppKey("com.example.p$col", "Main"),
+                page = 0,
+                row = 4,
+                col = col,
+            )
+        }
+        val state = LauncherLayoutState(
+            homeItems = fiveColItems,
+            prefs = LauncherPrefs(gridColumns = 5, showHomeLabels = false, searchQuickAction = SearchQuickAction.CAMERA),
+            seeded = true,
+        )
+
+        val reflowed = LauncherStateReducer.reflowForColumns(state, gridCols = 4)
+        assertEquals(5, reflowed.homeItems.size)
+        assertTrue(reflowed.homeItems.all { it.col in 0..3 })
+
+        val roundTripped = LauncherStateReducer.decode(LauncherStateReducer.encode(state.copy(prefs = state.prefs.copy(homeLayoutStyle = HomeLayoutStyle.PIXEL_11_PRO_GRID))))
+        assertFalse(roundTripped.prefs.showHomeLabels)
+        assertEquals(SearchQuickAction.CAMERA, roundTripped.prefs.searchQuickAction)
+        assertEquals(HomeLayoutStyle.PIXEL_11_PRO_GRID, roundTripped.prefs.homeLayoutStyle)
     }
 }

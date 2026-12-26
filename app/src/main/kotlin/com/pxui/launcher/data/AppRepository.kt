@@ -9,12 +9,14 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.os.UserHandle
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -34,13 +36,29 @@ data class AppIconAssets(
 )
 
 /**
- * Queries installed launchable apps, caches adaptive/monochrome icons, retrieves dynamic
- * shortcuts via LauncherApps, and dispatches system intents.
+ * Outcome of querying dynamic/static shortcuts from [LauncherApps].
  */
-class InstalledAppsRepository(private val context: Context) {
+sealed interface ShortcutQueryResult {
+    data class Success(val shortcuts: List<AppShortcutItem>) : ShortcutQueryResult
+    data object MissingDefaultHomePermission : ShortcutQueryResult
+}
+
+/**
+ * Core app repository built on [LauncherApps] and [PackageManager].
+ *
+ * - Asynchronously loads launchable apps (`ACTION_MAIN` + `CATEGORY_LAUNCHER`) on `Dispatchers.IO`.
+ * - Caches labels, package names, launch intents, and adaptive/monochrome icons in memory.
+ * - Observes package install, update, and removal events via [LauncherApps.Callback].
+ * - Retrieves app shortcuts via `LauncherApps.getShortcuts()` with explicit `SecurityException` handling.
+ * - Supports standard and freeform/pop-out launching via [ActivityOptions].
+ */
+class AppRepository(private val context: Context) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val packageManager = context.packageManager
+
     private val iconCache = ConcurrentHashMap<String, AppIconAssets>()
+    private val launchIntentCache = ConcurrentHashMap<String, Intent>()
+    private val labelCache = ConcurrentHashMap<String, String>()
 
     fun observeInstalledApps(): Flow<List<InstalledApp>> = callbackFlow {
         fun refresh() {
@@ -90,16 +108,22 @@ class InstalledAppsRepository(private val context: Context) {
         }
     }
 
+    suspend fun loadInstalledApps(): List<InstalledApp> = withContext(Dispatchers.IO) {
+        loadInstalledAppsSync()
+    }
+
     fun loadInstalledAppsSync(): List<InstalledApp> {
         val ownPackage = context.packageName
         val user = Process.myUserHandle()
         val fromLauncherApps = runCatching {
             launcherApps?.getActivityList(null, user)?.map { info ->
+                val pkg = info.applicationInfo.packageName
+                val act = info.componentName.className
+                val label = info.label?.toString()?.ifBlank { pkg } ?: pkg
                 InstalledApp(
-                    packageName = info.applicationInfo.packageName,
-                    activityName = info.componentName.className,
-                    label = info.label?.toString()?.ifBlank { info.applicationInfo.packageName }
-                        ?: info.applicationInfo.packageName,
+                    packageName = pkg,
+                    activityName = act,
+                    label = label,
                     isSystemApp = (info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                 )
             }
@@ -120,11 +144,12 @@ class InstalledAppsRepository(private val context: Context) {
             }
             resolved.map { ri ->
                 val appInfo = ri.activityInfo.applicationInfo
+                val pkg = ri.activityInfo.packageName
+                val label = ri.loadLabel(packageManager).toString().ifBlank { pkg }
                 InstalledApp(
-                    packageName = ri.activityInfo.packageName,
+                    packageName = pkg,
                     activityName = ri.activityInfo.name,
-                    label = ri.loadLabel(packageManager).toString()
-                        .ifBlank { ri.activityInfo.packageName },
+                    label = label,
                     isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                 )
             }
@@ -133,6 +158,12 @@ class InstalledAppsRepository(private val context: Context) {
         return rawList
             .filterNot { it.packageName == ownPackage }
             .distinctBy { it.key.stableId }
+            .onEach { app ->
+                labelCache[app.key.stableId] = app.label
+                launchIntentCache.computeIfAbsent(app.key.stableId) {
+                    buildLaunchIntent(app.key)
+                }
+            }
             .sortedBy { it.label.lowercase() }
     }
 
@@ -156,6 +187,18 @@ class InstalledAppsRepository(private val context: Context) {
         }
     }
 
+    fun getCachedLabel(appKey: AppKey): String? = labelCache[appKey.stableId]
+
+    fun getCachedLaunchIntent(appKey: AppKey): Intent =
+        launchIntentCache.computeIfAbsent(appKey.stableId) { buildLaunchIntent(appKey) }
+
+    private fun buildLaunchIntent(appKey: AppKey): Intent =
+        Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            component = ComponentName(appKey.packageName, appKey.activityName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        }
+
     private fun loadIconDrawable(appKey: AppKey): Drawable? {
         val component = ComponentName(appKey.packageName, appKey.activityName)
         val user = Process.myUserHandle()
@@ -174,9 +217,11 @@ class InstalledAppsRepository(private val context: Context) {
             ?: runCatching { packageManager.getApplicationIcon(appKey.packageName) }.getOrNull()
     }
 
-    suspend fun loadShortcuts(packageName: String): List<AppShortcutItem> = withContext(Dispatchers.IO) {
-        val service = launcherApps ?: return@withContext emptyList()
-        if (!service.hasShortcutHostPermission()) return@withContext emptyList()
+    suspend fun loadShortcuts(packageName: String): ShortcutQueryResult = withContext(Dispatchers.IO) {
+        val service = launcherApps ?: return@withContext ShortcutQueryResult.Success(emptyList())
+        if (!service.hasShortcutHostPermission()) {
+            return@withContext ShortcutQueryResult.MissingDefaultHomePermission
+        }
 
         val query = LauncherApps.ShortcutQuery().apply {
             setPackage(packageName)
@@ -186,8 +231,8 @@ class InstalledAppsRepository(private val context: Context) {
                     LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
             )
         }
-        runCatching {
-            service.getShortcuts(query, Process.myUserHandle())
+        return@withContext try {
+            val items = service.getShortcuts(query, Process.myUserHandle())
                 .orEmpty()
                 .filter { it.isEnabled }
                 .take(4)
@@ -199,7 +244,20 @@ class InstalledAppsRepository(private val context: Context) {
                         longLabel = info.longLabel?.toString(),
                     )
                 }
-        }.getOrDefault(emptyList())
+            ShortcutQueryResult.Success(items)
+        } catch (_: SecurityException) {
+            ShortcutQueryResult.MissingDefaultHomePermission
+        } catch (_: Exception) {
+            ShortcutQueryResult.Success(emptyList())
+        }
+    }
+
+    fun isFreeformSupported(): Boolean {
+        val hasFeature = packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+        val devSettingEnabled = runCatching {
+            Settings.Global.getInt(context.contentResolver, "enable_freeform_support", 0) == 1
+        }.getOrDefault(false)
+        return hasFeature || devSettingEnabled
     }
 
     fun launchApp(appKey: AppKey): Boolean {
@@ -217,15 +275,53 @@ class InstalledAppsRepository(private val context: Context) {
 
         if (launchedViaLauncherApps) return true
 
-        val intent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            setComponent(component)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        }
+        val intent = Intent(getCachedLaunchIntent(appKey))
         return runCatching {
             context.startActivity(intent)
             true
         }.getOrDefault(false)
+    }
+
+    /**
+     * Launches an app in a centered freeform/pop-out window using [ActivityOptions.setLaunchBounds]
+     * and freeform windowing mode when supported; falls back cleanly to standard launch otherwise.
+     */
+    fun launchAppFreeform(appKey: AppKey): Boolean {
+        val dm = context.resources.displayMetrics
+        val width = (dm.widthPixels * 0.78f).toInt().coerceAtLeast(320)
+        val height = (dm.heightPixels * 0.62f).toInt().coerceAtLeast(400)
+        val left = ((dm.widthPixels - width) / 2).coerceAtLeast(0)
+        val top = ((dm.heightPixels - height) / 2).coerceAtLeast(0)
+        val bounds = Rect(left, top, left + width, top + height)
+
+        val options = ActivityOptions.makeBasic().apply {
+            setLaunchBounds(bounds)
+            // WINDOWING_MODE_FREEFORM = 5 (guarded for compatibility across OEM builds)
+            runCatching {
+                val method = javaClass.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                method.invoke(this, 5)
+            }
+        }
+
+        val component = ComponentName(appKey.packageName, appKey.activityName)
+        val launchedViaLauncherApps = runCatching {
+            launcherApps?.startMainActivity(
+                component,
+                Process.myUserHandle(),
+                bounds,
+                options.toBundle(),
+            )
+            true
+        }.getOrDefault(false)
+        if (launchedViaLauncherApps) return true
+
+        val intent = Intent(getCachedLaunchIntent(appKey)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+        }
+        return runCatching {
+            context.startActivity(intent, options.toBundle())
+            true
+        }.getOrDefault(false) || launchApp(appKey)
     }
 
     fun launchShortcut(shortcut: AppShortcutItem): Boolean {
@@ -263,7 +359,9 @@ class InstalledAppsRepository(private val context: Context) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching {
-            context.startActivity(Intent.createChooser(intent, "Choose wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(
+                Intent.createChooser(intent, "Choose wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
     }
 
@@ -285,6 +383,13 @@ class InstalledAppsRepository(private val context: Context) {
         }
         if (!runCatching { context.startActivity(voice); true }.getOrDefault(false)) {
             openWebSearch()
+        }
+    }
+
+    fun openLensOrVisualSearch() {
+        val launchedLens = launchFirstMatching(listOf("lens", "ar.lens"))
+        if (!launchedLens) {
+            openCamera()
         }
     }
 
@@ -318,7 +423,7 @@ class InstalledAppsRepository(private val context: Context) {
 
     fun openCamera() {
         if (!launchFirstMatching(listOf("camera"))) {
-            val cam = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            val cam = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             runCatching { context.startActivity(cam) }
@@ -381,6 +486,8 @@ class InstalledAppsRepository(private val context: Context) {
 
     private fun invalidatePackage(packageName: String) {
         iconCache.keys.removeAll { it.startsWith("$packageName/") }
+        launchIntentCache.keys.removeAll { it.startsWith("$packageName/") }
+        labelCache.keys.removeAll { it.startsWith("$packageName/") }
     }
 
     private fun drawableToBitmap(drawable: Drawable, sizePx: Int): Bitmap {

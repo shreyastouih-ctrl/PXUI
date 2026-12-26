@@ -5,7 +5,7 @@ PXUI is a native **Kotlin + Jetpack Compose** Android home-screen replacement (`
 ## Download & Install
 
 1. Open the **[Releases](https://github.com/shreyastouih-ctrl/PXUI/releases)** page on GitHub.
-2. Download **`PXUI-v1.2.apk`** from the latest release assets.
+2. Download **`PXUI-v2.0.apk`** from the latest release assets.
 3. Open the downloaded `.apk` file on your Android phone and allow **Install unknown apps** when prompted.
 4. Launch **PXUI Launcher**, then tap **Set** on the **Turn on Pixel Home** banner (or go to **Settings → Apps → Default apps → Home app → PXUI Launcher**).
 
@@ -13,14 +13,13 @@ PXUI is a native **Kotlin + Jetpack Compose** Android home-screen replacement (`
 
 ## Features
 
+- **Pixel 11 Pro / Android 17 Home Grid (`HomeScreen.kt`):** Minimal At a Glance header with weather/status pill, default 5-column (or 4-column) app grid with circular blurred folders, **hide home screen labels** option (labels stay visible inside folders and the app drawer), and a docked bottom Search Pill (search, voice, and customizable quick action: `Lens`, `Camera`, `Assistant`, `Files`, `Settings`, `Apps`).
+- **Two Home Layout Styles:** Switch live between **Pixel 11 Pro Grid** (default) and **Expressive Cards** (`Pixel 11a` dashboard).
 - **Custom Pixel-Inspired Adaptive Logo:** Custom geometric Pixel emblem adaptive icon (`ic_launcher_foreground`, `ic_launcher_background`, Android 13+ `ic_launcher_monochrome`) and matching in-app mark.
-- **Customize Pixel Home Studio:** Live miniature preview studio accessible directly from the **Customize** tile or empty-space long press — change **Color Palette** (`Pixel 11a`, `Dynamic`, `Slate`, `Sage`, `Lavender`), **Icon Shape** (`Drop`, `Circle`, `Squircle`, `Pill`), **Card Style** (`Solid`, `Frosted`, `Glass`), widget visibility (`Weather & Clock`, `Search Bar`, `Ask Gemini`, `Dock`), **Weather Location Label**, **24-hour Clock**, and **App Drawer Columns** (`4x` / `5x`).
-- **Pixel 11a Expressive Dashboard:** Warm Material 3 Expressive card layout pairing a live Weather/Status card with a stacked 2-line Pill Clock (`EEE, MMM d`, live clock, alarm/charging footer).
-- **Search & Quick Actions Bar:** Rounded search pill with voice trigger paired with a 4-tile quick-actions bar (`Apps`, `Messages`, `Browser`, `Customize`).
-- **Squircle Folders & Inline App Picker:** Left 2×2 customizable folders with tonal popup, inline rename, and an **Edit** mode checklist to add or remove any installed app directly, beside an `Ask Gemini` highlight pill and 2×3 quick-capture grid (`Camera`, `Gallery`, `File`, `Video`, `Search`, `Clock`).
-- **5-Slot Dock & Swipe-Up App Drawer:** Multi-shape monochrome or colorful themed app icons in the bottom dock plus a spring-animated A–Z drawer with Suggested row, instant search, and draggable letter scrubber.
-- **Long-Press App Actions:** Contextual popup with Pin/Remove from Home, Dock pinning, Folder grouping, App Info, Uninstall, and dynamic `LauncherApps` shortcuts when set as the active Home app.
-- **Private & On-Device:** Zero `INTERNET` permission, zero analytics, and local JSON layout persistence.
+- **Launcher Settings (`LauncherSettingsScreen.kt`):** Backed by **Jetpack DataStore Preferences** with live preview — configure **Grid Columns** (`4` / `5`), **Show/Hide Home Labels**, **Icon Shape** (`Circle`, `Squircle`, `Pebble`, `Rounded Square`), **Themed Icons**, **Color Palette**, **Card Style**, **Search Pill Quick Action**, **Auto-open Drawer Keyboard**, **24-hour Clock**, and **Default Home App** chooser.
+- **Translucent Blurred App Drawer (`AppDrawerSheet.kt`):** Spring physics (`dampingRatio = 0.8f, stiffness = 400f`), rounded top corners, Android 12+ `RenderEffect` backdrop blur (frosted fallback on Android 10–11), fixed 5-icon Suggested row with divider, fuzzy subsequence search, and draggable A–Z letter scrubber.
+- **Split Long-Press Context Menu (`AppContextMenu.kt`):** Two floating Material 3 cards — **Shortcuts** (dynamic/static `LauncherApps` shortcuts with graceful `SecurityException` handling) and **Actions** (*App Info*, *Freeform / Pop-out*, *Pin/Unpin to Home*, Dock/Folder actions, and *Uninstall*).
+- **Private & On-Device:** Zero `INTERNET` permission, zero analytics, DataStore settings persistence, and local JSON layout persistence.
 
 ## Build from Source
 

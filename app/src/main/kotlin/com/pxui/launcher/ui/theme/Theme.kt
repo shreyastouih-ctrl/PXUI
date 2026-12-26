@@ -217,9 +217,9 @@ fun resolveExpressivePalette(
 fun PXUITheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
-    useWarmExpressivePalette: Boolean = true,
-    palettePreset: LauncherPalettePreset = LauncherPalettePreset.PIXEL_11A_WARM,
-    cardOpacity: Float = 1.0f,
+    useWarmExpressivePalette: Boolean = false,
+    palettePreset: LauncherPalettePreset = LauncherPalettePreset.WALLPAPER_DYNAMIC,
+    cardOpacity: Float = 0.88f,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {

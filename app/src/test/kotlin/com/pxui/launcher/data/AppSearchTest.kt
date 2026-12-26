@@ -43,4 +43,18 @@ class AppSearchTest {
         assertEquals("WhatsApp", suggested[0].label)
         assertEquals("Chrome", suggested[1].label)
     }
+
+    @Test
+    fun appSearch_fuzzySubsequenceMatchesAndRanksBelowPrefix() {
+        val fuzzyApps = listOf(
+            InstalledApp("com.example.gc", "Main", "Google Calendar"),
+            InstalledApp("com.example.gcl", "Main", "GClock"),
+            InstalledApp("com.example.cam", "Main", "Camera"),
+        )
+        val results = AppSearchEngine.filterAndRank(fuzzyApps, "gcl")
+        assertEquals(listOf("GClock", "Google Calendar"), results.map { it.label })
+
+        val camResults = AppSearchEngine.filterAndRank(fuzzyApps, "cmra")
+        assertEquals(listOf("Camera"), camResults.map { it.label })
+    }
 }

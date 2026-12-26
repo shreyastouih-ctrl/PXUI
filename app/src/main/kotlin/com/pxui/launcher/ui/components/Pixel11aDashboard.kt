@@ -758,7 +758,7 @@ fun Pixel11aSquircleFolderTile(
     appsByKey: Map<AppKey, InstalledApp>,
     iconCache: Map<AppKey, AppIconAssets>,
     themed: Boolean,
-    iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
+    iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -769,12 +769,7 @@ fun Pixel11aSquircleFolderTile(
     val monochromeFilter = remember {
         ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
     }
-    val folderContainerShape = when (iconShape) {
-        LauncherIconShape.SQUIRCLE_DROP -> RoundedCornerShape(20.dp)
-        LauncherIconShape.CIRCLE -> CircleShape
-        LauncherIconShape.ROUNDED_SQUARE -> RoundedCornerShape(16.dp)
-        LauncherIconShape.PILL_OVAL -> RoundedCornerShape(percent = 36)
-    }
+    val folderContainerShape = launcherIconShapeToComposeShape(iconShape)
 
     Column(
         modifier = modifier

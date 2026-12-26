@@ -1,4 +1,4 @@
-package com.pxui.launcher.ui.components
+package com.pxui.launcher.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,10 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Keyboard
@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -61,20 +62,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pxui.launcher.model.HomeLayoutStyle
 import com.pxui.launcher.model.LauncherIconShape
 import com.pxui.launcher.model.LauncherPalettePreset
 import com.pxui.launcher.model.LauncherPrefs
+import com.pxui.launcher.model.SearchQuickAction
+import com.pxui.launcher.ui.components.PxuiLogoMark
+import com.pxui.launcher.ui.components.launcherIconShapeToComposeShape
 import com.pxui.launcher.ui.theme.LocalPixel11aColors
 import com.pxui.launcher.ui.theme.Pixel11aExpressiveColors
 import com.pxui.launcher.ui.theme.resolveExpressivePalette
 
 /**
- * Pixel Customization Studio screen: live visual preview, custom Pixel logo header,
- * color palettes, icon shapes, card opacity, widget visibility, location label, and layout reset.
+ * Pixel 11 Pro Launcher Settings screen backed by Jetpack DataStore Preferences.
+ * Controls grid columns (4/5), show/hide home labels, icon shape mask, themed icons,
+ * auto-open drawer keyboard, search pill quick action, home layout style, and default Home chooser.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeSettingsScreen(
+fun LauncherSettingsScreen(
     prefs: LauncherPrefs,
     isDefaultLauncher: Boolean,
     onBackClick: () -> Unit,
@@ -92,7 +98,7 @@ fun HomeSettingsScreen(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
-                title = { Text("Customize Pixel Home") },
+                title = { Text("Launcher settings") },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(
@@ -121,115 +127,30 @@ fun HomeSettingsScreen(
 
             LiveHomePreviewCard(prefs = prefs)
 
-            StudioSection(title = "Color, Icons & Surfaces") {
+            StudioSection(title = "Home Layout & Grid") {
                 Text(
-                    text = "Color Palette",
+                    text = "Home style",
                     style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
                 )
-                PalettePresetPickerRow(
-                    selected = prefs.palettePreset,
-                    onSelect = { preset ->
-                        onUpdatePrefs { current ->
-                            current.copy(
-                                palettePreset = preset,
-                                useWarmExpressivePalette = preset == LauncherPalettePreset.PIXEL_11A_WARM,
-                            )
-                        }
-                    },
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
-
-                Text(
-                    text = "Icon Shape",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                )
-                IconShapePickerRow(
-                    selected = prefs.iconShape,
-                    onSelect = { shape -> onUpdatePrefs { it.copy(iconShape = shape) } },
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
-
-                Text(
-                    text = "Card Style",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
-                )
-                CardOpacityRow(
-                    selectedOpacity = prefs.cardOpacity,
-                    onSelectOpacity = { alpha -> onUpdatePrefs { it.copy(cardOpacity = alpha) } },
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HomeLayoutStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = prefs.homeLayoutStyle == style,
+                            onClick = { onUpdatePrefs { it.copy(homeLayoutStyle = style) } },
+                            label = { Text(style.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
 
                 HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
 
-                SettingsSwitchRow(
-                    icon = Icons.Rounded.Palette,
-                    title = "Themed icons",
-                    subtitle = "Tint icons to match your Pixel color theme",
-                    checked = prefs.themedIcons,
-                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(themedIcons = checked) } },
-                )
-            }
-
-            StudioSection(title = "Widgets & Clock") {
-                SettingsSwitchRow(
-                    icon = Icons.Rounded.CalendarToday,
-                    title = "Weather & pill clock",
-                    subtitle = "Show the top weather card and stacked clock",
-                    checked = prefs.showAtAGlance,
-                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(showAtAGlance = checked) } },
-                )
-                HorizontalDivider()
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    OutlinedTextField(
-                        value = prefs.locationLabel,
-                        onValueChange = { updated ->
-                            onUpdatePrefs { it.copy(locationLabel = updated.take(36)) }
-                        },
-                        label = { Text("Weather card label") },
-                        placeholder = { Text("Current Location") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                HorizontalDivider()
-                SettingsSwitchRow(
-                    icon = Icons.Rounded.Schedule,
-                    title = "24-hour clock",
-                    subtitle = "Display pill clock in 24-hour format",
-                    checked = prefs.clock24Hour,
-                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(clock24Hour = checked) } },
-                )
-                HorizontalDivider()
-                SettingsSwitchRow(
-                    icon = Icons.Rounded.Search,
-                    title = "Search pill & quick bar",
-                    subtitle = "Show Apps, Messages, Browser, and Customize tiles",
-                    checked = prefs.showQuickBar,
-                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(showQuickBar = checked) } },
-                )
-                HorizontalDivider()
-                SettingsSwitchRow(
-                    icon = Icons.Rounded.AutoAwesome,
-                    title = "Ask Gemini & capture card",
-                    subtitle = "Show AI assistant shortcut and Camera/Gallery/Files grid",
-                    checked = prefs.showGeminiCard,
-                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(showGeminiCard = checked) } },
-                )
-                HorizontalDivider()
-                SettingsSwitchRow(
-                    icon = Icons.Rounded.ViewCarousel,
-                    title = "Bottom 5-app dock",
-                    subtitle = "Keep your favorite apps pinned above the navigation bar",
-                    checked = prefs.showDock,
-                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(showDock = checked) } },
-                )
-            }
-
-            StudioSection(title = "App Drawer & System") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -248,12 +169,9 @@ fun HomeSettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
+                            Text("Grid columns", style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                text = "Drawer grid columns",
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = "Choose spacious 4 or dense 5 columns",
+                                text = "Applies to Home screen and App Drawer",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -262,22 +180,181 @@ fun HomeSettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(4, 5).forEach { cols ->
                             FilterChip(
-                                selected = prefs.drawerColumns == cols,
-                                onClick = { onUpdatePrefs { it.copy(drawerColumns = cols) } },
-                                label = { Text("${cols}x") },
+                                selected = prefs.gridColumns == cols,
+                                onClick = {
+                                    onUpdatePrefs { it.copy(gridColumns = cols, drawerColumns = cols) }
+                                },
+                                label = { Text("$cols") },
                             )
                         }
                     }
                 }
+
                 HorizontalDivider()
+
+                SettingsSwitchRow(
+                    icon = Icons.AutoMirrored.Rounded.Label,
+                    title = "Show home screen labels",
+                    subtitle = "Labels always remain visible in folders and the app drawer",
+                    checked = prefs.showHomeLabels,
+                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(showHomeLabels = checked) } },
+                )
+
+                HorizontalDivider()
+
+                Text(
+                    text = "Search pill quick action",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SearchQuickAction.entries.forEach { action ->
+                        FilterChip(
+                            selected = prefs.searchQuickAction == action,
+                            onClick = { onUpdatePrefs { it.copy(searchQuickAction = action) } },
+                            label = { Text(action.displayName) },
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
+            StudioSection(title = "Icons, Colors & Surfaces") {
+                Text(
+                    text = "Icon shape",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+                IconShapePickerRow(
+                    selected = prefs.iconShape,
+                    onSelect = { shape -> onUpdatePrefs { it.copy(iconShape = shape) } },
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
+
+                SettingsSwitchRow(
+                    icon = Icons.Rounded.Palette,
+                    title = "Themed icons",
+                    subtitle = "Tint adaptive icons using Material 3 dynamic colors",
+                    checked = prefs.themedIcons,
+                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(themedIcons = checked) } },
+                )
+
+                HorizontalDivider()
+
+                Text(
+                    text = "Color palette",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+                PalettePresetPickerRow(
+                    selected = prefs.palettePreset,
+                    onSelect = { preset ->
+                        onUpdatePrefs { current ->
+                            current.copy(
+                                palettePreset = preset,
+                                useWarmExpressivePalette = preset == LauncherPalettePreset.PIXEL_11A_WARM,
+                            )
+                        }
+                    },
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
+
+                Text(
+                    text = "Card style",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
+                )
+                CardOpacityRow(
+                    selectedOpacity = prefs.cardOpacity,
+                    onSelectOpacity = { alpha -> onUpdatePrefs { it.copy(cardOpacity = alpha) } },
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
+            StudioSection(title = "Widgets & App Drawer") {
                 SettingsSwitchRow(
                     icon = Icons.Rounded.Keyboard,
                     title = "Auto-open drawer keyboard",
-                    subtitle = "Focus the search bar immediately when opening all apps",
+                    subtitle = "Focus search and open keyboard when swiping up",
                     checked = prefs.autoOpenKeyboardInDrawer,
                     onCheckedChange = { checked ->
                         onUpdatePrefs { it.copy(autoOpenKeyboardInDrawer = checked) }
                     },
+                )
+                HorizontalDivider()
+                SettingsSwitchRow(
+                    icon = Icons.Rounded.CalendarToday,
+                    title = "At a Glance header",
+                    subtitle = "Show day, date, and weather/status pill",
+                    checked = prefs.showAtAGlance,
+                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(showAtAGlance = checked) } },
+                )
+                HorizontalDivider()
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    OutlinedTextField(
+                        value = prefs.locationLabel,
+                        onValueChange = { updated ->
+                            onUpdatePrefs { it.copy(locationLabel = updated.take(36)) }
+                        },
+                        label = { Text("Weather location label") },
+                        placeholder = { Text("Current Location") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                HorizontalDivider()
+                SettingsSwitchRow(
+                    icon = Icons.Rounded.Schedule,
+                    title = "24-hour clock",
+                    subtitle = "Display clock widgets in 24-hour format",
+                    checked = prefs.clock24Hour,
+                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(clock24Hour = checked) } },
+                )
+                HorizontalDivider()
+                SettingsSwitchRow(
+                    icon = Icons.Rounded.Search,
+                    title = "Quick actions bar",
+                    subtitle = "Show 4-tile bar in Expressive Cards mode",
+                    checked = prefs.showQuickBar,
+                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(showQuickBar = checked) } },
+                )
+                HorizontalDivider()
+                SettingsSwitchRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = "Ask Gemini card",
+                    subtitle = "Show AI shortcut card in Expressive Cards mode",
+                    checked = prefs.showGeminiCard,
+                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(showGeminiCard = checked) } },
+                )
+                HorizontalDivider()
+                SettingsSwitchRow(
+                    icon = Icons.Rounded.ViewCarousel,
+                    title = "Bottom dock row",
+                    subtitle = "Keep 5 pinned favorite apps above the search pill",
+                    checked = prefs.showDock,
+                    onCheckedChange = { checked -> onUpdatePrefs { it.copy(showDock = checked) } },
+                )
+            }
+
+            StudioSection(title = "System") {
+                ListItem(
+                    headlineContent = { Text("Default Home app") },
+                    supportingContent = {
+                        Text(
+                            if (isDefaultLauncher) "PXUI is active as your default launcher"
+                            else "Open Android Home app chooser",
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Rounded.Home, contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = onOpenDefaultLauncherSettings),
                 )
                 HorizontalDivider()
                 ListItem(
@@ -288,20 +365,8 @@ fun HomeSettingsScreen(
                 )
                 HorizontalDivider()
                 ListItem(
-                    headlineContent = { Text("Default Home app") },
-                    supportingContent = {
-                        Text(
-                            if (isDefaultLauncher) "PXUI is active as your default launcher"
-                            else "Tap to set PXUI as your default Home app",
-                        )
-                    },
-                    leadingContent = { Icon(Icons.Rounded.Home, contentDescription = null) },
-                    modifier = Modifier.clickable(onClick = onOpenDefaultLauncherSettings),
-                )
-                HorizontalDivider()
-                ListItem(
                     headlineContent = { Text("Reset home layout") },
-                    supportingContent = { Text("Restore default folders, dock pins, and customization") },
+                    supportingContent = { Text("Restore default folders and pinned apps") },
                     leadingContent = { Icon(Icons.Rounded.RestartAlt, contentDescription = null) },
                     modifier = Modifier.clickable(onClick = onResetLayout),
                 )
@@ -323,7 +388,7 @@ fun HomeSettingsScreen(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "Private by design: PXUI has no internet permission and stores every setting locally on your phone.",
+                        text = "Private by design: zero INTERNET permission. Settings persist locally via Jetpack DataStore.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
@@ -359,7 +424,7 @@ private fun BrandHeaderCard(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 )
                 Text(
-                    text = "Pixel 11a Expressive · v1.2",
+                    text = "Pixel 11 Pro · v2.0",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -382,6 +447,7 @@ private fun BrandHeaderCard(
 private fun LiveHomePreviewCard(prefs: LauncherPrefs) {
     val palette = LocalPixel11aColors.current
     val shape = launcherIconShapeToComposeShape(prefs.iconShape)
+    val cols = prefs.gridColumns.coerceIn(4, 5)
 
     Surface(
         shape = RoundedCornerShape(28.dp),
@@ -393,165 +459,106 @@ private fun LiveHomePreviewCard(prefs: LauncherPrefs) {
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF2B1810),
-                            Color(0xFF7B3E1C),
-                            Color(0xFF3E261B),
-                        ),
+                        colors = listOf(Color(0xFF1E293B), Color(0xFF334155), Color(0xFF0F172A)),
                     ),
                 )
                 .padding(14.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "LIVE PREVIEW · ${prefs.palettePreset.displayName.uppercase()}",
+                    text = "PREVIEW · ${prefs.gridColumns}×5 · ${prefs.iconShape.displayName.uppercase()} · ${if (prefs.showHomeLabels) "LABELS ON" else "LABELS OFF"}",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        letterSpacing = 0.8.sp,
+                        letterSpacing = 0.7.sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
-                    color = Color.White.copy(alpha = 0.84f),
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 if (prefs.showAtAGlance) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(62.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = "Sat, Dec 26",
+                            fontSize = 14.sp,
+                            color = Color.White,
+                            fontWeight = FontWeight.Medium,
+                        )
                         Surface(
-                            modifier = Modifier
-                                .weight(0.64f)
-                                .fillMaxSize(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = palette.cardSurface,
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = prefs.locationLabel.ifBlank { "Current Location" },
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    color = palette.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "68° Sunny",
-                                    fontSize = 15.sp,
-                                    lineHeight = 18.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = palette.inkPrimary,
-                                )
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .weight(0.36f)
-                                .fillMaxSize(),
                             shape = CircleShape,
-                            color = palette.cardSurface,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = if (prefs.clock24Hour) "13:20" else "01:20",
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Light,
-                                    color = palette.clockDigits,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (prefs.showQuickBar) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(26.dp),
-                        shape = CircleShape,
-                        color = palette.cardSurface,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
                         ) {
                             Text(
-                                text = "Search apps & web",
-                                fontSize = 10.sp,
-                                color = palette.inkSecondary,
+                                text = "68° · ${prefs.locationLabel.ifBlank { "Current Location" }}",
+                                fontSize = 9.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             )
                         }
                     }
                 }
 
-                if (prefs.showGeminiCard) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(0.45f),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            repeat(2) {
-                                Surface(
-                                    modifier = Modifier.size(30.dp),
-                                    shape = shape,
-                                    color = palette.cardSurface,
-                                ) {}
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .weight(0.55f)
-                                .height(34.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            color = palette.cardSurface,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(4.dp)
-                                    .background(palette.geminiHighlight, CircleShape),
-                                contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    repeat(cols) { idx ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Surface(
+                                modifier = Modifier.size(26.dp),
+                                shape = if (idx == 0) CircleShape else shape,
+                                color = if (idx == 0) {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
+                                } else {
+                                    palette.dockPlate
+                                },
                             ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .background(
+                                                if (prefs.themedIcons) palette.dockIconTint else palette.previewAccent,
+                                                CircleShape,
+                                            ),
+                                    )
+                                }
+                            }
+                            if (prefs.showHomeLabels) {
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Ask Gemini",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = palette.onGeminiHighlight,
+                                    text = if (idx == 0) "Folder" else "App",
+                                    fontSize = 8.sp,
+                                    color = Color.White.copy(alpha = 0.85f),
                                 )
                             }
                         }
                     }
                 }
 
-                if (prefs.showDock) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(24.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        repeat(5) {
-                            Surface(
-                                modifier = Modifier.size(26.dp),
-                                shape = shape,
-                                color = palette.dockPlate,
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(10.dp)
-                                            .background(palette.dockIconTint, CircleShape),
-                                    )
-                                }
-                            }
-                        }
+                        Text(
+                            text = "Search",
+                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = prefs.searchQuickAction.displayName,
+                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
                 }
             }
@@ -599,7 +606,7 @@ private fun PalettePresetPickerRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(46.dp)
                         .clip(CircleShape)
                         .background(resolved.cardSurface)
                         .border(
@@ -609,9 +616,7 @@ private fun PalettePresetPickerRow(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
+                    Row(modifier = Modifier.fillMaxSize()) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -674,25 +679,37 @@ private fun IconShapePickerRow(
                     .clickable { onSelect(shapeOption) },
                 shape = RoundedCornerShape(16.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                border = if (isSelected) androidx.compose.foundation.BorderStroke(
-                    width = 1.5.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                ) else null,
+                border = if (isSelected) {
+                    androidx.compose.foundation.BorderStroke(
+                        width = 1.5.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    null
+                },
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Surface(
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier.size(32.dp),
                         shape = previewShape,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
+                        },
                     ) {}
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = shapeOption.displayName,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
             }
@@ -707,7 +724,7 @@ private fun CardOpacityRow(
 ) {
     val options = listOf(
         "Solid" to 1.0f,
-        "Frosted" to 0.85f,
+        "Frosted" to 0.88f,
         "Glass" to 0.72f,
     )
     Row(

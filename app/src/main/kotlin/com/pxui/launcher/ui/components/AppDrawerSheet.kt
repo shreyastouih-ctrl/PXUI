@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,7 +81,7 @@ fun AppDrawerSheet(
     iconCache: Map<AppKey, AppIconAssets>,
     themedIcons: Boolean,
     columns: Int = 5,
-    iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
+    iconShape: LauncherIconShape = LauncherIconShape.CIRCLE,
     onQueryChange: (String) -> Unit,
     onImeSearch: () -> Unit,
     onAppClick: (InstalledApp) -> Unit,
@@ -108,9 +109,13 @@ fun AppDrawerSheet(
     }
     var scrubbedLetter by remember { mutableStateOf<String?>(null) }
 
+    val drawerShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.97f),
+        shape = drawerShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.84f),
+        tonalElevation = 6.dp,
     ) {
         Column(
             modifier = Modifier
@@ -240,49 +245,52 @@ fun AppDrawerSheet(
                     } else {
                         if (showSuggested) {
                             item(span = { GridItemSpan(columnCount) }) {
-                                Surface(
-                                    shape = RoundedCornerShape(28.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(bottom = 8.dp),
+                                        .padding(bottom = 6.dp),
                                 ) {
-                                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
-                                        Text(
-                                            text = "Suggested",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
-                                        )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceEvenly,
-                                        ) {
-                                            for (i in 0 until columnCount) {
-                                                val app = suggestedApps.getOrNull(i)
-                                                Box(
-                                                    modifier = Modifier.weight(1f),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    if (app != null) {
-                                                        PixelAppTile(
-                                                            app = app,
-                                                            iconAssets = iconCache[app.key],
-                                                            themed = themedIcons,
-                                                            showLabel = true,
-                                                            onWallpaper = false,
-                                                            iconShape = iconShape,
-                                                            iconSize = 50.dp,
-                                                            onClick = { onAppClick(app) },
-                                                            onLongClick = { onAppLongClick(app) },
-                                                        )
-                                                    } else {
-                                                        Spacer(modifier = Modifier.size(50.dp))
-                                                    }
+                                    Text(
+                                        text = "Suggested",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                    ) {
+                                        for (i in 0 until 5) {
+                                            val app = suggestedApps.getOrNull(i)
+                                            Box(
+                                                modifier = Modifier.weight(1f),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (app != null) {
+                                                    PixelAppTile(
+                                                        app = app,
+                                                        iconAssets = iconCache[app.key],
+                                                        themed = themedIcons,
+                                                        showLabel = true,
+                                                        onWallpaper = false,
+                                                        iconShape = iconShape,
+                                                        iconSize = 48.dp,
+                                                        onClick = { onAppClick(app) },
+                                                        onLongClick = { onAppLongClick(app) },
+                                                    )
+                                                } else {
+                                                    Spacer(modifier = Modifier.size(48.dp))
                                                 }
                                             }
                                         }
                                     }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                    )
                                 }
                             }
                         }

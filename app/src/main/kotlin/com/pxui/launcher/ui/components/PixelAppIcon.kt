@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,22 +50,38 @@ import com.pxui.launcher.model.InstalledApp
 import com.pxui.launcher.model.LauncherIconShape
 import com.pxui.launcher.ui.theme.LocalPixel11aColors
 
-private val Pixel11aSquircleDropShape = RoundedCornerShape(
-    topStart = 24.dp,
-    topEnd = 24.dp,
-    bottomStart = 18.dp,
-    bottomEnd = 18.dp,
-)
+private val PixelSquircleShape = GenericShape { size, _ ->
+    val w = size.width
+    val h = size.height
+    val c = w * 0.06f
+    moveTo(w * 0.5f, 0f)
+    cubicTo(w - c, 0f, w, c, w, h * 0.5f)
+    cubicTo(w, h - c, w - c, h, w * 0.5f, h)
+    cubicTo(c, h, 0f, h - c, 0f, h * 0.5f)
+    cubicTo(0f, c, c, 0f, w * 0.5f, 0f)
+    close()
+}
+
+/** Organic river-stone Pebble contour inspired by Material 3 Expressive icon masks. */
+private val PixelPebbleShape = GenericShape { size, _ ->
+    val w = size.width
+    val h = size.height
+    moveTo(w * 0.52f, h * 0.02f)
+    cubicTo(w * 0.88f, h * 0.00f, w * 1.01f, h * 0.24f, w * 0.98f, h * 0.54f)
+    cubicTo(w * 0.96f, h * 0.84f, w * 0.78f, h * 0.99f, w * 0.48f, h * 0.98f)
+    cubicTo(w * 0.16f, h * 0.98f, w * 0.00f, h * 0.78f, w * 0.02f, h * 0.46f)
+    cubicTo(w * 0.04f, h * 0.16f, w * 0.22f, h * 0.04f, w * 0.52f, h * 0.02f)
+    close()
+}
 
 private val PixelRoundedSquareShape = RoundedCornerShape(16.dp)
-private val PixelPillOvalShape = RoundedCornerShape(percent = 40)
 
 /** Maps user-selected [LauncherIconShape] to its Compose [Shape]. */
 fun launcherIconShapeToComposeShape(shape: LauncherIconShape): Shape = when (shape) {
-    LauncherIconShape.SQUIRCLE_DROP -> Pixel11aSquircleDropShape
     LauncherIconShape.CIRCLE -> CircleShape
+    LauncherIconShape.SQUIRCLE -> PixelSquircleShape
+    LauncherIconShape.PEBBLE -> PixelPebbleShape
     LauncherIconShape.ROUNDED_SQUARE -> PixelRoundedSquareShape
-    LauncherIconShape.PILL_OVAL -> PixelPillOvalShape
 }
 
 /**
@@ -175,7 +192,7 @@ fun PixelAppTile(
     showLabel: Boolean = true,
     onWallpaper: Boolean = true,
     useSquirclePlate: Boolean = false,
-    iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
+    iconShape: LauncherIconShape = LauncherIconShape.CIRCLE,
     iconSize: Dp = 54.dp,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -245,7 +262,7 @@ fun PixelIconDisc(
     themed: Boolean,
     size: Dp,
     useSquirclePlate: Boolean = false,
-    iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
+    iconShape: LauncherIconShape = LauncherIconShape.CIRCLE,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPixel11aColors.current

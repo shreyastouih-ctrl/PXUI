@@ -4,14 +4,16 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pxui.launcher.data.AppIconAssets
+import com.pxui.launcher.data.AppRepository
 import com.pxui.launcher.data.AppSearchEngine
 import com.pxui.launcher.data.AtAGlanceObserver
 import com.pxui.launcher.data.AtAGlanceSnapshot
 import com.pxui.launcher.data.DefaultLauncherHelper
 import com.pxui.launcher.data.DrawerSection
-import com.pxui.launcher.data.InstalledAppsRepository
+import com.pxui.launcher.data.LauncherSettingsDataStore
 import com.pxui.launcher.data.LauncherStateReducer
 import com.pxui.launcher.data.LauncherStateStore
+import com.pxui.launcher.data.ShortcutQueryResult
 import com.pxui.launcher.model.AppKey
 import com.pxui.launcher.model.AppShortcutItem
 import com.pxui.launcher.model.HomeSlotItem
@@ -38,6 +40,7 @@ data class ActiveAppActionTarget(
     val homeItemId: String? = null,
     val folderId: String? = null,
     val shortcuts: List<AppShortcutItem> = emptyList(),
+    val missingShortcutPermission: Boolean = false,
 )
 
 data class LauncherUiState(
@@ -45,6 +48,7 @@ data class LauncherUiState(
     val layoutState: LauncherLayoutState = LauncherLayoutState(),
     val atAGlance: AtAGlanceSnapshot = AtAGlanceSnapshot(dateLine = "", statusLine = ""),
     val isDefaultLauncher: Boolean = true,
+    val freeformSupported: Boolean = false,
     val isDrawerOpen: Boolean = false,
     val drawerSearchQuery: String = "",
     val focusSearchOnDrawerOpen: Boolean = false,
@@ -75,25 +79,48 @@ data class LauncherUiState(
 }
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
-    val appsRepository = InstalledAppsRepository(application)
+    val appRepository = AppRepository(application)
     private val stateStore = LauncherStateStore(application)
+    private val settingsDataStore = LauncherSettingsDataStore(application)
     private val atAGlanceObserver = AtAGlanceObserver(application)
+
+    private val initialLayout = stateStore.load()
 
     private val _uiState = MutableStateFlow(
         LauncherUiState(
-            layoutState = stateStore.load(),
+            layoutState = initialLayout,
             isDefaultLauncher = DefaultLauncherHelper.isDefaultLauncher(application),
+            freeformSupported = appRepository.isFreeformSupported(),
         )
     )
     val uiState: StateFlow<LauncherUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            settingsDataStore.migrateIfEmpty(initialLayout.prefs)
+        }
+
         viewModelScope.launch {
-            appsRepository.observeInstalledApps().collect { apps ->
+            settingsDataStore.prefsFlow.collect { prefs ->
+                _uiState.update { current ->
+                    val reflowed = LauncherStateReducer.reflowForColumns(
+                        current.layoutState.copy(prefs = prefs),
+                        prefs.gridColumns,
+                    )
+                    if (reflowed.homeItems != current.layoutState.homeItems) {
+                        persistLayout(reflowed)
+                    }
+                    current.copy(layoutState = reflowed)
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            appRepository.observeInstalledApps().collect { apps ->
                 _uiState.update { current ->
                     val layout = if (!current.layoutState.seeded && apps.isNotEmpty()) {
                         val seeded = LauncherStateReducer.seedDefaults(apps, current.layoutState.prefs)
-                        persist(seeded)
+                        persistLayout(seeded)
                         seeded
                     } else {
                         current.layoutState
@@ -112,11 +139,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshDefaultLauncherStatus() {
         val isDefault = DefaultLauncherHelper.isDefaultLauncher(getApplication())
-        _uiState.update { it.copy(isDefaultLauncher = isDefault) }
+        _uiState.update {
+            it.copy(
+                isDefaultLauncher = isDefault,
+                freeformSupported = appRepository.isFreeformSupported(),
+            )
+        }
     }
 
     suspend fun loadIconAssets(appKey: AppKey): AppIconAssets? =
-        appsRepository.getIconAssets(appKey)
+        appRepository.getIconAssets(appKey)
 
     fun openDrawer(focusSearch: Boolean = false) {
         _uiState.update {
@@ -150,7 +182,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun launchApp(app: InstalledApp) {
-        if (appsRepository.launchApp(app.key)) {
+        if (appRepository.launchApp(app.key)) {
+            mutateLayout { state -> LauncherStateReducer.recordLaunch(state, app.packageName) }
+            _uiState.update {
+                it.copy(
+                    isDrawerOpen = false,
+                    drawerSearchQuery = "",
+                    focusSearchOnDrawerOpen = false,
+                    openFolderId = null,
+                    activeAppMenu = null,
+                )
+            }
+        }
+    }
+
+    fun launchAppFreeform(app: InstalledApp) {
+        if (appRepository.launchAppFreeform(app.key)) {
             mutateLayout { state -> LauncherStateReducer.recordLaunch(state, app.packageName) }
             _uiState.update {
                 it.copy(
@@ -181,11 +228,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             )
         }
         viewModelScope.launch {
-            val shortcuts = appsRepository.loadShortcuts(app.packageName)
+            val result = appRepository.loadShortcuts(app.packageName)
             _uiState.update { current ->
                 val active = current.activeAppMenu
                 if (active?.app?.key == app.key) {
-                    current.copy(activeAppMenu = active.copy(shortcuts = shortcuts))
+                    when (result) {
+                        is ShortcutQueryResult.Success ->
+                            current.copy(
+                                activeAppMenu = active.copy(
+                                    shortcuts = result.shortcuts,
+                                    missingShortcutPermission = false,
+                                )
+                            )
+                        ShortcutQueryResult.MissingDefaultHomePermission ->
+                            current.copy(
+                                activeAppMenu = active.copy(
+                                    shortcuts = emptyList(),
+                                    missingShortcutPermission = true,
+                                )
+                            )
+                    }
                 } else {
                     current
                 }
@@ -198,7 +260,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun launchShortcut(shortcut: AppShortcutItem) {
-        if (appsRepository.launchShortcut(shortcut)) {
+        if (appRepository.launchShortcut(shortcut)) {
             _uiState.update { it.copy(activeAppMenu = null, isDrawerOpen = false) }
         }
     }
@@ -281,7 +343,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun updatePrefs(transform: (LauncherPrefs) -> LauncherPrefs) {
-        mutateLayout { state -> state.copy(prefs = transform(state.prefs)) }
+        _uiState.update { current ->
+            val nextPrefs = transform(current.layoutState.prefs)
+            val nextLayout = LauncherStateReducer.reflowForColumns(
+                current.layoutState.copy(prefs = nextPrefs),
+                nextPrefs.gridColumns,
+            )
+            persistLayout(nextLayout)
+            viewModelScope.launch(Dispatchers.IO) {
+                settingsDataStore.save(nextPrefs)
+            }
+            current.copy(layoutState = nextLayout)
+        }
     }
 
     fun resetHomeLayout() {
@@ -293,12 +366,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private fun mutateLayout(transform: (LauncherLayoutState) -> LauncherLayoutState) {
         _uiState.update { current ->
             val nextLayout = transform(current.layoutState)
-            persist(nextLayout)
+            persistLayout(nextLayout)
             current.copy(layoutState = nextLayout)
         }
     }
 
-    private fun persist(state: LauncherLayoutState) {
+    private fun persistLayout(state: LauncherLayoutState) {
         viewModelScope.launch(Dispatchers.IO) {
             stateStore.save(state)
         }

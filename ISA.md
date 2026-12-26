@@ -146,6 +146,17 @@ Reach: Long-press Workspace → "Customize" ; Home Settings → `CustomizeStudio
 - [x] ISC-33: User-friendly controls customize card opacity (`Solid`, `Frosted`, `Glass`), widget visibility (`Weather/Clock`, `Search Bar`, `Ask Gemini`), location label, 24h clock, drawer columns.
 - [x] ISC-34: `FolderPopupDialog` edit mode provides an inline app-checklist picker letting users add or remove apps from any folder directly.
 
+### F8 · Pixel11ProAndroid17Architecture
+Why: Delivers the Pixel 11 Pro / Android 17 clean grid architecture, DataStore-backed settings, blurred translucent drawer, split context menu with freeform launch, and unified spring physics while keeping Android 10+ (`minSdk = 29`) compatibility.
+Reach: Home screen → `HomeScreen` + `DockedBottomSearchPill` ; Long-press app → `AppContextMenu` ; Settings → `LauncherSettingsScreen`
+
+- [x] ISC-35: `LauncherSettingsDataStore` persists grid columns (`4`/`5`), `showHomeLabels`, icon shape (`Circle`, `Squircle`, `Pebble`, `Rounded Square`), themed icons, auto-open keyboard, layout style, and search pill quick action via Jetpack DataStore Preferences (`LauncherSettingsMapperTest` passes).
+- [x] ISC-36: `AppRepository` caches labels, package names, launch intents, and adaptive/monochrome icons on `Dispatchers.IO`, handles `LauncherApps.getShortcuts()` `SecurityException` explicitly, and supports freeform/pop-out launch via `ActivityOptions`.
+- [x] ISC-37: `HomeScreen` renders At a Glance header + weather/status pill, default 5-column grid with circular blurred folders, hideable home labels (keeping labels visible inside folders and drawer), and `DockedBottomSearchPill` while keeping `Pixel11aDashboard` selectable.
+- [x] ISC-38: `AppDrawerSheet` renders rounded top corners, translucent backdrop blur (`RenderEffect` API 31+ with frosted fallback), 5-icon Suggested row with divider, fuzzy subsequence search (`AppSearchTest`), and `PixelMotion` spring physics (`dampingRatio = 0.8f, stiffness = 400f`).
+- [x] ISC-39: `AppContextMenu` splits long-press menu into two floating Material 3 cards (Shortcuts | Actions including App Info, Freeform / Pop-out, Pin/Unpin to Home, Uninstall).
+- [ ] ISC-40: Live device/emulator visual verification of v2.0 screens (pending USB reconnection of Moto G5 Plus `ZY223XNFXX` or emulator capture).
+
 ## Test Strategy
 
 | isc | type | check | threshold | tool | anchors_to |

@@ -13,8 +13,9 @@ data class DrawerSection(
  */
 object AppSearchEngine {
     /**
-     * Ranks installed apps matching [query] with prefix matches first, word-starts second,
-     * label substrings third, and package-name matches fourth.
+     * Ranks installed apps matching [query] with exact matches first, prefix matches second,
+     * word-starts third, label substrings fourth, fuzzy subsequences fifth, and package-name
+     * matches sixth.
      */
     fun filterAndRank(apps: List<InstalledApp>, query: String): List<InstalledApp> {
         val normalized = query.trim().lowercase(Locale.ROOT)
@@ -30,13 +31,26 @@ object AppSearchEngine {
                 labelLower.startsWith(normalized) -> 1
                 labelLower.split(' ', '-', '_').any { it.startsWith(normalized) } -> 2
                 labelLower.contains(normalized) -> 3
-                pkgLower.contains(normalized) -> 4
+                isSubsequenceMatch(labelLower, normalized) -> 4
+                pkgLower.contains(normalized) -> 5
                 else -> return@mapNotNull null
             }
             tier to app
         }
             .sortedWith(compareBy<Pair<Int, InstalledApp>> { it.first }.thenBy { it.second.label.lowercase(Locale.ROOT) })
             .map { it.second }
+    }
+
+    private fun isSubsequenceMatch(target: String, query: String): Boolean {
+        if (query.length < 2) return false
+        var qi = 0
+        for (ch in target) {
+            if (ch == query[qi]) {
+                qi++
+                if (qi == query.length) return true
+            }
+        }
+        return false
     }
 
     /**

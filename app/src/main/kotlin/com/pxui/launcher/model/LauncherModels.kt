@@ -90,21 +90,68 @@ enum class LauncherPalettePreset(val displayName: String) {
 }
 
 /**
- * User-selectable adaptive icon plate geometries for dock, folders, and apps.
+ * Primary home workspace layout styles.
  */
 @Serializable
-enum class LauncherIconShape(val displayName: String) {
-    SQUIRCLE_DROP("Drop"),
-    CIRCLE("Circle"),
-    ROUNDED_SQUARE("Squircle"),
-    PILL_OVAL("Pill"),
+enum class HomeLayoutStyle(val displayName: String) {
+    PIXEL_11_PRO_GRID("Pixel 11 Pro Grid"),
+    EXPRESSIVE_DASHBOARD("Expressive Cards"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): HomeLayoutStyle =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: PIXEL_11_PRO_GRID
+    }
 }
 
 /**
- * User-configurable Pixel Launcher preferences persisted locally.
+ * User-customizable quick-action slot anchored on the right edge of the bottom Search Pill.
+ */
+@Serializable
+enum class SearchQuickAction(val displayName: String) {
+    LENS("Lens"),
+    CAMERA("Camera"),
+    ASSISTANT("Assistant"),
+    FILES("Files"),
+    SETTINGS("Settings"),
+    APPS("Apps"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): SearchQuickAction =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: LENS
+    }
+}
+
+/**
+ * User-selectable adaptive icon shape masks for home, dock, folder, and drawer icons.
+ */
+@Serializable
+enum class LauncherIconShape(val displayName: String) {
+    CIRCLE("Circle"),
+    SQUIRCLE("Squircle"),
+    PEBBLE("Pebble"),
+    ROUNDED_SQUARE("Rounded Square"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): LauncherIconShape = when (value?.uppercase()) {
+            "CIRCLE" -> CIRCLE
+            "SQUIRCLE", "SQUIRCLE_DROP" -> SQUIRCLE
+            "PEBBLE", "PILL_OVAL" -> PEBBLE
+            "ROUNDED_SQUARE" -> ROUNDED_SQUARE
+            else -> CIRCLE
+        }
+    }
+}
+
+/**
+ * User-configurable Pixel Launcher preferences persisted via Jetpack DataStore Preferences.
  */
 @Serializable
 data class LauncherPrefs(
+    val gridColumns: Int = 5,
+    val showHomeLabels: Boolean = true,
     val themedIcons: Boolean = true,
     val showAtAGlance: Boolean = true,
     val showQuickBar: Boolean = true,
@@ -112,13 +159,15 @@ data class LauncherPrefs(
     val showDock: Boolean = true,
     val autoOpenKeyboardInDrawer: Boolean = false,
     val onboardingDismissed: Boolean = false,
-    val useWarmExpressivePalette: Boolean = true,
-    val palettePreset: LauncherPalettePreset = LauncherPalettePreset.PIXEL_11A_WARM,
-    val iconShape: LauncherIconShape = LauncherIconShape.SQUIRCLE_DROP,
-    val cardOpacity: Float = 1.0f,
+    val useWarmExpressivePalette: Boolean = false,
+    val palettePreset: LauncherPalettePreset = LauncherPalettePreset.WALLPAPER_DYNAMIC,
+    val iconShape: LauncherIconShape = LauncherIconShape.CIRCLE,
+    val cardOpacity: Float = 0.88f,
     val locationLabel: String = "Current Location",
     val clock24Hour: Boolean = false,
     val drawerColumns: Int = 5,
+    val homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.PIXEL_11_PRO_GRID,
+    val searchQuickAction: SearchQuickAction = SearchQuickAction.LENS,
 )
 
 /**
@@ -134,7 +183,7 @@ data class LauncherLayoutState(
 ) {
     companion object {
         const val GRID_ROWS = 5
-        const val GRID_COLS = 4
+        const val GRID_COLS = 5
         const val DOCK_SLOTS = 5
         const val MAX_RECENTS = 5
     }

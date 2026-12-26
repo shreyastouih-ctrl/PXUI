@@ -188,7 +188,7 @@ fun HomeWorkspace(
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            for (col in 0 until LauncherLayoutState.GRID_COLS) {
+                            for (col in 0 until prefs.gridColumns.coerceIn(4, 5)) {
                                 val slotItem = pageItems[row to col]
                                 Box(
                                     modifier = Modifier
@@ -204,7 +204,7 @@ fun HomeWorkspace(
                                                     app = app,
                                                     iconAssets = iconCache[app.key],
                                                     themed = prefs.themedIcons,
-                                                    showLabel = true,
+                                                    showLabel = prefs.showHomeLabels,
                                                     onWallpaper = true,
                                                     useSquirclePlate = true,
                                                     iconShape = prefs.iconShape,

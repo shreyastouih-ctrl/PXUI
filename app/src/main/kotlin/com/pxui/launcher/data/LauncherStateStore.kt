@@ -25,8 +25,34 @@ object LauncherStateReducer {
     fun encode(state: LauncherLayoutState): String = json.encodeToString(state)
 
     fun decode(raw: String): LauncherLayoutState =
-        runCatching { json.decodeFromString<LauncherLayoutState>(raw) }
-            .getOrDefault(LauncherLayoutState())
+        runCatching {
+            val decoded = json.decodeFromString<LauncherLayoutState>(raw)
+            reflowForColumns(decoded, decoded.prefs.gridColumns.coerceIn(4, 5))
+        }.getOrDefault(LauncherLayoutState())
+
+    /**
+     * Ensures no pinned item or folder falls out-of-bounds when switching between 4 and 5 columns.
+     */
+    fun reflowForColumns(state: LauncherLayoutState, gridCols: Int): LauncherLayoutState {
+        val cols = gridCols.coerceIn(4, 5)
+        val outOfBounds = state.homeItems.any { it.col >= cols || it.col < 0 }
+        if (!outOfBounds) return state
+
+        val placed = mutableListOf<HomeSlotItem>()
+        val validFirst = state.homeItems.filter { it.col in 0 until cols }
+        placed.addAll(validFirst)
+        val overflow = state.homeItems.filter { it.col >= cols || it.col < 0 }
+        for (item in overflow) {
+            val (page, row, col) = findNextFreeSlot(placed, gridCols = cols)
+            placed.add(
+                when (item) {
+                    is HomeSlotItem.AppPin -> item.copy(page = page, row = row, col = col)
+                    is HomeSlotItem.FolderItem -> item.copy(page = page, row = row, col = col)
+                }
+            )
+        }
+        return state.copy(homeItems = placed)
+    }
 
     /**
      * Populates a realistic initial Pixel home workspace and 5-slot dock from installed apps.
@@ -35,6 +61,7 @@ object LauncherStateReducer {
         installedApps: List<InstalledApp>,
         existingPrefs: LauncherPrefs = LauncherPrefs(),
     ): LauncherLayoutState {
+        val gridCols = existingPrefs.gridColumns.coerceIn(4, 5)
         if (installedApps.isEmpty()) {
             return LauncherLayoutState(prefs = existingPrefs, seeded = true)
         }
@@ -130,8 +157,22 @@ object LauncherStateReducer {
             }
         }
 
-        // Seed any extra apps onto page 1 so horizontal swipe still offers a classic app grid.
-        val page1Apps = remainingApps.filter { it.key.stableId !in assignedToFolder }.take(12)
+        // Seed extra apps onto page 0 bottom row (for Pixel 11 Pro grid) and remaining onto page 1.
+        val unfoldered = remainingApps.filter { it.key.stableId !in assignedToFolder }
+        val page0Extras = unfoldered.take(gridCols)
+        page0Extras.forEachIndexed { colIdx, app ->
+            homeItems.add(
+                HomeSlotItem.AppPin(
+                    id = "p0pin-${app.packageName}-${app.activityName}",
+                    appKey = app.key,
+                    page = 0,
+                    row = LauncherLayoutState.GRID_ROWS - 1,
+                    col = colIdx,
+                )
+            )
+        }
+
+        val page1Apps = unfoldered.drop(gridCols).take(15)
         var row = 0
         var col = 0
         for (app in page1Apps) {
@@ -145,7 +186,7 @@ object LauncherStateReducer {
                 )
             )
             col++
-            if (col >= LauncherLayoutState.GRID_COLS) {
+            if (col >= gridCols) {
                 col = 0
                 row++
             }
@@ -169,7 +210,7 @@ object LauncherStateReducer {
         }
         if (alreadyOnHome) return state
 
-        val slot = findNextFreeSlot(state.homeItems)
+        val slot = findNextFreeSlot(state.homeItems, gridCols = state.prefs.gridColumns)
         val newPin = HomeSlotItem.AppPin(
             id = "pin-${UUID.randomUUID()}",
             appKey = appKey,
@@ -315,13 +356,17 @@ object LauncherStateReducer {
         return state.copy(recentPackages = next)
     }
 
-    fun findNextFreeSlot(items: List<HomeSlotItem>): Triple<Int, Int, Int> {
+    fun findNextFreeSlot(
+        items: List<HomeSlotItem>,
+        gridCols: Int = LauncherLayoutState.GRID_COLS,
+    ): Triple<Int, Int, Int> {
+        val cols = gridCols.coerceIn(4, 5)
         val occupied = items.map { Triple(it.page, it.row, it.col) }.toSet()
         val maxPage = (items.maxOfOrNull { it.page } ?: 0) + 1
         for (page in 0..maxPage) {
             val startRow = if (page == 0) 1 else 0
             for (row in startRow until LauncherLayoutState.GRID_ROWS) {
-                for (col in 0 until LauncherLayoutState.GRID_COLS) {
+                for (col in 0 until cols) {
                     val candidate = Triple(page, row, col)
                     if (candidate !in occupied) return candidate
                 }
